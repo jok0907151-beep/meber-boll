@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.supabase.co" },
     ],
   },
+  outputFileTracingIncludes: {
+    "/api/admin/finance/export/pdf": ["./src/lib/pdf/fonts/**/*"],
+  },
   async headers() {
     return [
       {
