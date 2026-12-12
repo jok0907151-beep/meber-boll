@@ -6,7 +6,7 @@
       "schedule": "0 1 1 * *"
     },
     {
-      "path": "/api/cron/expiring-reminders",
+      "path": "/api/cron/expiring-memberships",
       "schedule": "0 2 * * *"
     }
   ]

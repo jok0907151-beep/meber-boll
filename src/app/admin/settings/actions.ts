@@ -1,0 +1,36 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export async function saveSettings(formData: FormData) {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: me } = await sb.from("profiles").select("role").eq("id", user.id).single();
+  if (!me || me.role !== "owner") throw new Error("forbidden: owner only");
+
+  const promptpayId = String(formData.get("promptpayId") || "").trim();
+  const autoMatch = formData.get("autoMatchEnabled") === "on";
+  const rawSources = String(formData.get("bankFeedSources") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  await Promise.all([
+    sb.from("settings").upsert({ key: "promptpay_id", value: promptpayId }),
+    sb.from("settings").upsert({ key: "auto_match_enabled", value: autoMatch }),
+    sb.from("settings").upsert({ key: "line_bank_feed_sources", value: rawSources }),
+  ]);
+
+  await sb.from("audit_logs").insert({
+    actor_id: user.id,
+    action: "update_settings",
+    entity: "settings",
+    entity_id: "global",
+    after: { promptpayId, autoMatch, bankFeedSources: rawSources },
+  });
+
+  revalidatePath("/admin/settings");
+}

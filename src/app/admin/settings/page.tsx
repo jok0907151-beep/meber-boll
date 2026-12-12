@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { saveSettings } from "./actions";
+
+export const instant = false;
+
+export default async function SettingsPage() {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: me } = await sb.from("profiles").select("role").eq("id", user!.id).single();
+  if (!me || me.role !== "owner") redirect("/admin");
+
+  const { data: rows } = await sb.from("settings").select("key, value");
+  const map = new Map((rows ?? []).map((r) => [r.key, r.value]));
+
+  const promptpayId = String(map.get("promptpay_id") ?? "0000000000").replace(/^"|"$/g, "");
+  const autoMatch = map.get("auto_match_enabled") === true || map.get("auto_match_enabled") === "true";
+  const sources = Array.isArray(map.get("line_bank_feed_sources"))
+    ? (map.get("line_bank_feed_sources") as string[]).join(", ")
+    : "";
+
+  return (
+    <main className="mx-auto w-full max-w-3xl px-6 py-6">
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">ตั้งค่าระบบ (Owner เท่านั้น)</h1>
+          <p className="text-sm text-muted">ตั้งค่า PromptPay และสวิตช์เปิด/ปิดระบบดึงยอดอัตโนมัติ v2</p>
+        </div>
+        <Link href="/admin/audit-logs" className="text-sm font-bold text-secondary hover:underline">
+          ดู Audit Log →
+        </Link>
+      </div>
+
+      <form action={saveSettings} className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+        <div>
+          <label className="mb-1 block text-sm font-bold text-ink">เลข PromptPay ชมรม (เบอร์โทร 10 หลัก หรือ เลขบัตร/นิติบุคคล 13 หลัก)</label>
+          <input
+            name="promptpayId"
+            defaultValue={promptpayId}
+            required
+            className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
+          />
+        </div>
+
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              name="autoMatchEnabled"
+              defaultChecked={autoMatch}
+              className="mt-1 h-4 w-4 accent-primary"
+            />
+            <div>
+              <p className="font-bold text-ink">เปิดใช้งาน Payment v2 Auto-Match (ดึงยอดเงินเข้าจาก LINE อัตโนมัติ)</p>
+              <p className="text-xs text-muted">
+                ค่าเริ่มต้นคือปิดไว้ (v1 ใช้แนบสลิป + แอดมินยืนยัน) เมื่อเปิดแล้ว ระบบจะจับคู่ยอดเศษสตางค์อัตโนมัติเฉพาะรายการที่ตรงกัน 100%
+              </p>
+            </div>
+          </label>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-bold text-ink">LINE Group / User ID ที่อนุญาตให้ส่งแจ้งเตือนธนาคาร (คั่นด้วยจุลภาค)</label>
+          <input
+            name="bankFeedSources"
+            defaultValue={sources}
+            placeholder="เช่น C1234abcd..., U9876efgh..."
+            className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
+          />
+        </div>
+
+        <button className="min-h-11 rounded-xl bg-primary px-6 font-bold text-white hover:bg-primary-dark">
+          บันทึกการตั้งค่า
+        </button>
+      </form>
+    </main>
+  );
+}

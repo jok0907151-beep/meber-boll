@@ -12,7 +12,7 @@ export default async function MemberHome() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   const [{ data: profile }, { data: ms }, { data: bills }] = await Promise.all([
-    sb.from("profiles").select("full_name, age_group").eq("id", user!.id).single(),
+    sb.from("profiles").select("full_name, age_group, line_user_id").eq("id", user!.id).single(),
     sb.from("memberships").select("end_date, packages(name)").eq("member_id", user!.id).order("end_date", { ascending: false }).limit(1).maybeSingle(),
     sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", user!.id).in("status", ["unpaid", "overdue"]),
   ]);
@@ -45,6 +45,16 @@ export default async function MemberHome() {
           <div className="rounded-xl bg-white p-2"><MemberQR value={user!.id} /></div>
         </div>
       </section>
+
+      <Link
+        href="/member/link-line"
+        className={`mt-4 flex items-center justify-between rounded-2xl p-4 text-sm font-bold ${
+          profile?.line_user_id ? "bg-white text-primary-dark shadow-sm" : "bg-accent-blue text-secondary"
+        }`}
+      >
+        <span>{profile?.line_user_id ? "เชื่อมต่อ LINE รับแจ้งเตือนแล้ว ✅" : "💬 เชื่อมต่อ LINE เพื่อรับแจ้งเตือน"}</span>
+        <span>→</span>
+      </Link>
 
       <h2 className="mb-2 mt-6 font-bold">บิลค้างชำระ</h2>
       {bills?.length ? bills.map((b) => (
