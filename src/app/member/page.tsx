@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveMemberId } from "@/lib/auth/active-member";
+import { FingerprintCheckinButton } from "@/components/member/fingerprint-checkin-button";
 import { MemberQR } from "./member-qr";
 
 export const instant = false;
@@ -47,6 +48,8 @@ export default async function MemberHome() {
           <div className="rounded-xl bg-white p-2"><MemberQR value={activeId} /></div>
         </div>
       </section>
+
+      <FingerprintCheckinButton />
 
       <Link
         href="/member/link-line"

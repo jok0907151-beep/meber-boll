@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveMemberId } from "@/lib/auth/active-member";
+import { FingerprintCheckinButton } from "@/components/member/fingerprint-checkin-button";
 import { SelfCheckinButton } from "./self-checkin-button";
 
 export const instant = false;
@@ -40,6 +41,7 @@ export default async function SelfCheckinPage({ searchParams }: { searchParams: 
               <p className="text-xs text-muted">📍 {ev.location} · {new Date(ev.start_at).toLocaleString("th-TH")}</p>
             </div>
             <SelfCheckinButton eventId={ev.id} active={active} />
+            <FingerprintCheckinButton eventId={ev.id} />
           </div>
         )}
 
