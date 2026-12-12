@@ -787,3 +787,10 @@ end $$;
 alter table memberships drop constraint if exists memberships_status_check;
 alter table memberships add constraint memberships_status_check
   check (status in ('active', 'expired', 'suspended'));
+
+-- เปิดสิทธิ์ schema public ให้ Supabase API
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
+grant all on all routines in schema public to anon, authenticated, service_role;
+
