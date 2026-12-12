@@ -1,0 +1,128 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { updateProfile } from "./actions";
+
+type ProfileData = {
+  full_name: string;
+  phone: string | null;
+  bank_account_name: string | null;
+  birth_date: string | null;
+  age_group: string | null;
+  parent_name: string | null;
+  jersey_number: string | null;
+};
+
+export function ProfileForm({
+  profile,
+  ageGroups,
+}: {
+  profile: ProfileData;
+  ageGroups: string[];
+}) {
+  const router = useRouter();
+  const [childName, setChildName] = useState("");
+  const [childAgeGroup, setChildAgeGroup] = useState(ageGroups[0] ?? "U10");
+  const [childMsg, setChildMsg] = useState("");
+  const [busyChild, setBusyChild] = useState(false);
+
+  async function addChild(e: React.FormEvent) {
+    e.preventDefault();
+    if (!childName.trim()) return;
+    setBusyChild(true);
+    setChildMsg("");
+    const res = await fetch("/api/member/children", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fullName: childName, ageGroup: childAgeGroup }),
+    });
+    setBusyChild(false);
+    if (res.ok) {
+      setChildName("");
+      setChildMsg("เพิ่มบุตรหลานเรียบร้อย ✅");
+      router.refresh();
+    } else {
+      const j = await res.json().catch(() => ({}));
+      setChildMsg(j.error || "เพิ่มไม่สำเร็จ");
+    }
+  }
+
+  const input = "min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm";
+  return (
+    <div className="space-y-5">
+      <form action={updateProfile} className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold text-ink">ข้อมูลส่วนตัว</h2>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-muted">ชื่อ-นามสกุล</label>
+          <input name="fullName" defaultValue={profile.full_name} required className={input} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">เบอร์โทร</label>
+            <input name="phone" defaultValue={profile.phone ?? ""} className={input} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">รุ่นอายุ</label>
+            <select name="ageGroup" defaultValue={profile.age_group ?? ""} className={input}>
+              <option value="">-- ไม่ระบุ --</option>
+              {ageGroups.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">วันเกิด</label>
+            <input name="birthDate" type="date" defaultValue={profile.birth_date ?? ""} className={input} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">เบอร์เสื้อ</label>
+            <input name="jerseyNumber" defaultValue={profile.jersey_number ?? ""} className={input} />
+          </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-muted">ชื่อบัญชีธนาคารที่ใช้โอน (ช่วยจับคู่สลิป)</label>
+          <input name="bankAccountName" defaultValue={profile.bank_account_name ?? ""} className={input} />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-muted">ชื่อผู้ปกครอง (กรณีเยาวชน)</label>
+          <input name="parentName" defaultValue={profile.parent_name ?? ""} className={input} />
+        </div>
+        <button className="min-h-11 w-full rounded-xl bg-primary font-bold text-white hover:bg-primary-dark">
+          บันทึกข้อมูล
+        </button>
+      </form>
+
+      <form onSubmit={addChild} className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold text-ink">โหมดผู้ปกครอง: เพิ่มบุตรหลาน</h2>
+        <p className="text-xs text-muted">จัดการบัตร QR และจ่ายค่าสมาชิกให้บุตรหลานได้จากบัญชีเดียว</p>
+        <div className="flex gap-2">
+          <input
+            value={childName}
+            onChange={(e) => setChildName(e.target.value)}
+            placeholder="ชื่อ-นามสกุล บุตรหลาน"
+            required
+            className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm"
+          />
+          <select
+            value={childAgeGroup}
+            onChange={(e) => setChildAgeGroup(e.target.value)}
+            className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm"
+          >
+            {ageGroups.map((g) => (
+              <option key={g} value={g}>{g}</option>
+            ))}
+          </select>
+        </div>
+        {childMsg && <p className="text-xs font-bold text-primary-dark">{childMsg}</p>}
+        <button
+          disabled={busyChild}
+          className="min-h-11 w-full rounded-xl bg-secondary font-bold text-white hover:opacity-90 disabled:opacity-50"
+        >
+          {busyChild ? "กำลังเพิ่ม..." : "+ เพิ่มบุตรหลาน"}
+        </button>
+      </form>
+    </div>
+  );
+}

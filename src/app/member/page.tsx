@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getActiveMemberId } from "@/lib/auth/active-member";
 import { MemberQR } from "./member-qr";
 
 export const instant = false;
@@ -11,10 +12,11 @@ function calcDaysLeft(endDate: string) {
 export default async function MemberHome() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
+  const activeId = await getActiveMemberId(user!.id);
   const [{ data: profile }, { data: ms }, { data: bills }] = await Promise.all([
-    sb.from("profiles").select("full_name, age_group, line_user_id").eq("id", user!.id).single(),
-    sb.from("memberships").select("end_date, packages(name)").eq("member_id", user!.id).order("end_date", { ascending: false }).limit(1).maybeSingle(),
-    sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", user!.id).in("status", ["unpaid", "overdue"]),
+    sb.from("profiles").select("full_name, age_group, line_user_id").eq("id", activeId).single(),
+    sb.from("memberships").select("end_date, packages(name)").eq("member_id", activeId).order("end_date", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", activeId).in("status", ["unpaid", "overdue"]),
   ]);
   const end = ms?.end_date ? new Date(ms.end_date) : null;
   const daysLeft = ms?.end_date ? calcDaysLeft(ms.end_date) : null;
@@ -42,7 +44,7 @@ export default async function MemberHome() {
             <p className="font-bold">{end ? end.toLocaleDateString("th-TH", { dateStyle: "medium" }) : "-"}</p>
             {active && <p className="opacity-90">เหลือ {daysLeft} วัน</p>}
           </div>
-          <div className="rounded-xl bg-white p-2"><MemberQR value={user!.id} /></div>
+          <div className="rounded-xl bg-white p-2"><MemberQR value={activeId} /></div>
         </div>
       </section>
 
