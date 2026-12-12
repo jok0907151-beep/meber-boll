@@ -5,9 +5,14 @@
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS member_code_10 text UNIQUE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_goalkeeper boolean NOT NULL DEFAULT false;
 
--- 2. Checkins: face photo URL & verify method
-ALTER TABLE checkins ADD COLUMN IF NOT EXISTS photo_url text;
-ALTER TABLE checkins ADD COLUMN IF NOT EXISTS verify_method text DEFAULT 'pin';
+-- 2. Checkins: face photo URL & verify method (if checkins table exists)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'checkins') THEN
+    ALTER TABLE checkins ADD COLUMN IF NOT EXISTS photo_url text;
+    ALTER TABLE checkins ADD COLUMN IF NOT EXISTS verify_method text DEFAULT 'pin';
+  END IF;
+END $$;
 
 -- 3. Club Inventory (ระบบอุปกรณ์ชมรม)
 CREATE TABLE IF NOT EXISTS club_inventory (
