@@ -22,6 +22,9 @@ export async function saveSettings(formData: FormData) {
   const fieldLat = String(formData.get("fieldLat") || "7.0086").trim();
   const fieldLng = String(formData.get("fieldLng") || "100.4747").trim();
   const fieldRadiusM = String(formData.get("fieldRadiusM") || "250").trim();
+  const gdriveSyncEnabled = formData.get("gdriveSyncEnabled") === "on";
+  const gdriveFolderId = String(formData.get("gdriveFolderId") || "").trim();
+  const gdriveWebhookUrl = String(formData.get("gdriveWebhookUrl") || "").trim();
   const rawSources = String(formData.get("bankFeedSources") || "")
     .split(",")
     .map((s) => s.trim())
@@ -43,6 +46,9 @@ export async function saveSettings(formData: FormData) {
     sb.from("settings").upsert({ key: "field_lat", value: fieldLat }),
     sb.from("settings").upsert({ key: "field_lng", value: fieldLng }),
     sb.from("settings").upsert({ key: "field_radius_m", value: fieldRadiusM }),
+    sb.from("settings").upsert({ key: "gdrive_sync_enabled", value: gdriveSyncEnabled }),
+    sb.from("settings").upsert({ key: "gdrive_folder_id", value: gdriveFolderId }),
+    sb.from("settings").upsert({ key: "gdrive_webhook_url", value: gdriveWebhookUrl }),
     sb.from("settings").upsert({ key: "line_bank_feed_sources", value: rawSources }),
     ...(ageGroups.length > 0 ? [sb.from("settings").upsert({ key: "age_groups", value: ageGroups })] : []),
   ]);

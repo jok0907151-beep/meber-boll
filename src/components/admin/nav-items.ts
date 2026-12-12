@@ -14,6 +14,7 @@ import {
   Settings,
   GitFork,
   Tablet,
+  Image as ImageIcon,
 } from "lucide-react";
 
 export type ClubRole = "owner" | "finance" | "coach" | "member";
@@ -38,6 +39,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/coach/scan", label: "สแกน QR เช็กชื่อ", group: "สนาม & LINE", icon: QrCode, roles: ["owner", "coach"] },
   { href: "/kiosk", label: "แท็บเล็ตสนาม (Kiosk)", group: "สนาม & LINE", icon: Tablet, roles: ["owner", "coach"] },
   { href: "/admin/events", label: "ตารางซ้อม & แข่งขัน", group: "สนาม & LINE", icon: CalendarDays, roles: ["owner", "coach"] },
+  { href: "/admin/media", label: "รูป & วิดีโอกิจกรรม", group: "สนาม & LINE", icon: ImageIcon, roles: ["owner", "coach"] },
   { href: "/admin/announcements", label: "ประกาศชมรม", group: "สนาม & LINE", icon: Megaphone, roles: ["owner", "coach"] },
   { href: "/admin/line", label: "LINE OA & Broadcast", group: "สนาม & LINE", icon: MessageCircle, roles: ["owner", "finance"] },
   { href: "/admin/bank-incoming", label: "ยอดเงินเข้า (v2)", group: "ระบบ", icon: ArrowDownToLine, roles: ["owner", "finance"] },

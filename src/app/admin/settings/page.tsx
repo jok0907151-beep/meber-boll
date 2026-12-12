@@ -25,6 +25,9 @@ export default async function SettingsPage() {
   const fieldLat = String(map.get("field_lat") ?? "7.0086").replace(/^"|"$/g, "");
   const fieldLng = String(map.get("field_lng") ?? "100.4747").replace(/^"|"$/g, "");
   const fieldRadiusM = String(map.get("field_radius_m") ?? "250").replace(/^"|"$/g, "");
+  const gdriveSyncEnabled = map.get("gdrive_sync_enabled") === true || map.get("gdrive_sync_enabled") === "true";
+  const gdriveFolderId = String(map.get("gdrive_folder_id") ?? "").replace(/^"|"$/g, "");
+  const gdriveWebhookUrl = String(map.get("gdrive_webhook_url") ?? "").replace(/^"|"$/g, "");
   const sources = Array.isArray(map.get("line_bank_feed_sources"))
     ? (map.get("line_bank_feed_sources") as string[]).join(", ")
     : "";
@@ -124,6 +127,24 @@ export default async function SettingsPage() {
             <div>
               <label className="mb-1 block text-xs text-muted">รัศมี (เมตร)</label>
               <input name="fieldRadiusM" type="number" defaultValue={fieldRadiusM} className="min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+          <p className="text-sm font-bold text-primary-dark">เชื่อมต่อ Google Drive ฟรี (เก็บรูป & วิดีโอกิจกรรม)</p>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="gdriveSyncEnabled" defaultChecked={gdriveSyncEnabled} className="h-4 w-4 accent-primary" />
+            <span>เปิดส่งรูป/วิดีโอไปเก็บที่ Google Drive อัตโนมัติ (ค่อยเสียบทีหลังได้)</span>
+          </label>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-muted">Google Drive Folder ID</label>
+              <input name="gdriveFolderId" defaultValue={gdriveFolderId} placeholder="เช่น 1AbCdEf..." className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted">Apps Script Webhook URL (ฟรี)</label>
+              <input name="gdriveWebhookUrl" defaultValue={gdriveWebhookUrl} placeholder="https://script.google.com/macros/s/..." className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
             </div>
           </div>
         </div>

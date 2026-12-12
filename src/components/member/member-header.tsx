@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Calendar,
   Home,
+  Image as ImageIcon,
   Megaphone,
   Menu,
   MessageCircle,
@@ -20,6 +21,7 @@ const DRAWER_LINKS = [
   { href: "/member", label: "บัตรสมาชิก & บิลค้าง", icon: Home, exact: true },
   { href: "/member/schedule", label: "ตารางซ้อม & แข่งขัน", icon: Calendar },
   { href: "/member/announcements", label: "ประกาศชมรม", icon: Megaphone },
+  { href: "/member/gallery", label: "รูป & วิดีโอกิจกรรม", icon: ImageIcon },
   { href: "/member/self-checkin", label: "สแกนเช็กชื่อด้วยตัวเอง", icon: QrCode },
   { href: "/member/link-line", label: "เชื่อมต่อ LINE OA", icon: MessageCircle },
   { href: "/member/profile", label: "โปรไฟล์ & ผู้ปกครอง", icon: User },
