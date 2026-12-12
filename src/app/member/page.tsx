@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCachedUser } from "@/lib/supabase/server";
 import { getActiveMemberId } from "@/lib/auth/active-member";
 import { FingerprintCheckinButton } from "@/components/member/fingerprint-checkin-button";
 import { ConfirmAttendanceCard } from "@/components/member/confirm-attendance-card";
@@ -13,8 +13,8 @@ function calcDaysLeft(endDate: string) {
 }
 
 export default async function MemberHome() {
+  const user = await getCachedUser();
   const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
   const activeId = await getActiveMemberId(user!.id);
   const [{ data: profile }, { data: ms }, { data: bills }, { data: dynFlag }, { data: pendingAtt }] = await Promise.all([
     sb.from("profiles").select("member_code, full_name, age_group, line_user_id, is_active").eq("id", activeId).single(),

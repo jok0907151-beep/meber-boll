@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCachedProfile } from "@/lib/supabase/server";
 import { calculateMatchScore } from "@/lib/matching";
 import { recordCash } from "./actions";
 import { SlipQueue, type QueueRow } from "./slip-queue";
@@ -21,12 +21,11 @@ type RawRow = {
 };
 
 export default async function AdminPage() {
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
-  const { data: me } = await sb.from("profiles").select("role").eq("id", user!.id).single();
+  const me = await getCachedProfile();
   if (!me || !["owner", "finance"].includes(me.role)) {
     redirect(me?.role === "coach" ? "/coach/scan" : "/member");
   }
+  const sb = await createClient();
 
   const [{ data: rows }, { data: wallets }] = await Promise.all([
     sb
@@ -39,17 +38,22 @@ export default async function AdminPage() {
     sb.from("wallets").select("id, name, balance").order("id"),
   ]);
 
-  const queue: QueueRow[] = await Promise.all(
-    ((rows ?? []) as unknown as RawRow[]).map(async (r) => ({
-      id: r.id,
-      amount: Number(r.amount),
-      score: calculateMatchScore(r),
-      url: r.slip_url ? (await sb.storage.from("slips").createSignedUrl(r.slip_url, 600)).data?.signedUrl ?? null : null,
-      invoiceId: r.invoices?.id ?? null,
-      memberName: r.invoices?.profiles?.full_name ?? "ไม่ระบุชื่อ",
-      bankAccountName: r.invoices?.profiles?.bank_account_name ?? null,
-    }))
-  );
+  const rawRows = (rows ?? []) as unknown as RawRow[];
+  const slipPaths = rawRows.map((r) => r.slip_url).filter((p): p is string => !!p);
+  const { data: signedList } = slipPaths.length > 0
+    ? await sb.storage.from("slips").createSignedUrls(slipPaths, 600)
+    : { data: [] };
+  const signedMap = new Map((signedList ?? []).map((s) => [s.path, s.signedUrl]));
+
+  const queue: QueueRow[] = rawRows.map((r) => ({
+    id: r.id,
+    amount: Number(r.amount),
+    score: calculateMatchScore(r),
+    url: r.slip_url ? (signedMap.get(r.slip_url) ?? null) : null,
+    invoiceId: r.invoices?.id ?? null,
+    memberName: r.invoices?.profiles?.full_name ?? "ไม่ระบุชื่อ",
+    bankAccountName: r.invoices?.profiles?.bank_account_name ?? null,
+  }));
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">
