@@ -4,6 +4,10 @@ import { MemberQR } from "./member-qr";
 
 export const instant = false;
 
+function calcDaysLeft(endDate: string) {
+  return Math.ceil((new Date(endDate).getTime() - Date.now()) / 86400000);
+}
+
 export default async function MemberHome() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
@@ -13,7 +17,7 @@ export default async function MemberHome() {
     sb.from("invoices").select("id, unique_amount, due_date").eq("member_id", user!.id).eq("status", "unpaid"),
   ]);
   const end = ms?.end_date ? new Date(ms.end_date) : null;
-  const daysLeft = end ? Math.ceil((end.getTime() - Date.now()) / 86400000) : null;
+  const daysLeft = ms?.end_date ? calcDaysLeft(ms.end_date) : null;
   const active = daysLeft !== null && daysLeft >= 0;
 
   return (

@@ -3,22 +3,34 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(req: NextRequest) {
   let res = NextResponse.next({ request: req });
-  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: {
-      getAll: () => req.cookies.getAll(),
-      setAll: (list) => {
-        list.forEach(({ name, value }) => req.cookies.set(name, value));
-        res = NextResponse.next({ request: req });
-        list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => req.cookies.getAll(),
+        setAll: (list) => {
+          list.forEach(({ name, value }) => req.cookies.set(name, value));
+          res = NextResponse.next({ request: req });
+          list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+        },
       },
-    },
-  });
+    }
+  );
   const { data: { user } } = await supabase.auth.getUser();
   const path = req.nextUrl.pathname;
-  if (!user && (path.startsWith("/member") || path.startsWith("/admin"))) {
-    return NextResponse.redirect(new URL("/login", req.url));
+
+  if (!user) {
+    if (path.startsWith("/api/admin") || path.startsWith("/api/coach")) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+    if (path.startsWith("/member") || path.startsWith("/admin") || path.startsWith("/coach")) {
+      return NextResponse.redirect(new URL("/login", req.url));
+    }
   }
   return res;
 }
 
-export const config = { matcher: ["/member/:path*", "/admin/:path*"] };
+export const config = {
+  matcher: ["/member/:path*", "/admin/:path*", "/coach/:path*", "/api/admin/:path*", "/api/coach/:path*"],
+};
