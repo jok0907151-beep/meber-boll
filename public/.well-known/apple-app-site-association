@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.klongrianfc.app"],
+        "paths": ["/member/*", "/liff/*", "/login"]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.com.klongrianfc.app"]
+  }
+}
