@@ -2,15 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { consumeChallenge, getWebAuthnConfig } from "@/lib/auth/webauthn";
-
-function parsePublicKey(raw: unknown): Uint8Array<ArrayBuffer> {
-  if (typeof raw === "string") {
-    const clean = raw.startsWith("\\x") ? raw.slice(2) : raw;
-    return Uint8Array.from(Buffer.from(clean, "hex")) as Uint8Array<ArrayBuffer>;
-  }
-  return Uint8Array.from(raw as Uint8Array) as Uint8Array<ArrayBuffer>;
-}
+import { consumeChallenge, decodePublicKeyBytea, getWebAuthnConfig } from "@/lib/auth/webauthn";
 
 export async function POST(req: Request) {
   const { challengeId, response } = await req.json();
@@ -34,7 +26,7 @@ export async function POST(req: Request) {
     expectedRPID: rpID,
     credential: {
       id: cred.id,
-      publicKey: parsePublicKey(cred.public_key),
+      publicKey: decodePublicKeyBytea(cred.public_key),
       counter: Number(cred.counter),
       transports: cred.transports ?? undefined,
     },

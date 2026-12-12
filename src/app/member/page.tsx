@@ -17,7 +17,7 @@ export default async function MemberHome() {
   const { data: { user } } = await sb.auth.getUser();
   const activeId = await getActiveMemberId(user!.id);
   const [{ data: profile }, { data: ms }, { data: bills }, { data: dynFlag }, { data: pendingAtt }] = await Promise.all([
-    sb.from("profiles").select("full_name, age_group, line_user_id, is_active").eq("id", activeId).single(),
+    sb.from("profiles").select("member_code, full_name, age_group, line_user_id, is_active").eq("id", activeId).single(),
     sb.from("memberships").select("end_date, status, packages(name)").eq("member_id", activeId).eq("status", "active").order("end_date", { ascending: false }).limit(1).maybeSingle(),
     sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", activeId).in("status", ["unpaid", "overdue"]),
     sb.from("settings").select("value").eq("key", "dynamic_qr_enabled").maybeSingle(),
@@ -42,7 +42,7 @@ export default async function MemberHome() {
       <section className="rounded-3xl bg-primary p-5 text-white shadow-lg">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-sm opacity-80">บัตรสมาชิก</p>
+            <p className="text-sm opacity-80">บัตรสมาชิก {profile?.member_code ? `· ${profile.member_code}` : ""}</p>
             <p className="text-lg font-bold">คลองเรียน เอฟซี</p>
             <p className="mt-1 text-sm opacity-90">{(ms?.packages as { name?: string } | null)?.name ?? "ยังไม่มีแพ็กเกจ"} {profile?.age_group ? `· ${profile.age_group}` : ""}</p>
           </div>

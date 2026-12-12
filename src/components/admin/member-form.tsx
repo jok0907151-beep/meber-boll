@@ -20,6 +20,12 @@ type MemberInitial = {
   emergency_phone?: string | null;
   medical_note?: string | null;
   checkin_pin?: string | null;
+  address?: string | null;
+  page_name?: string | null;
+  line_contact_id?: string | null;
+  blood_type?: string | null;
+  occupation?: string | null;
+  other_notes?: string | null;
   is_active?: boolean;
 };
 
@@ -79,8 +85,8 @@ export function MemberForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className={label}>รหัสสมาชิก</label>
-          <input name="memberCode" defaultValue={initial?.member_code ?? ""} placeholder="เช่น KR-0001" className={input} />
+          <label className={label}>รหัสสมาชิก (เว้นว่างให้ระบบออกให้อัตโนมัติ)</label>
+          <input name="memberCode" defaultValue={initial?.member_code ?? ""} placeholder="เช่น KR-0010 หรือเว้นว่าง" className={input} />
         </div>
         <div>
           <label className={label}>ชื่อ-นามสกุล *</label>
@@ -182,6 +188,44 @@ export function MemberForm({
           <label className={label}>PIN เช็กชื่อแท็บเล็ตสนาม (4-6 หลัก)</label>
           <input name="checkinPin" defaultValue={initial?.checkin_pin ?? ""} maxLength={6} placeholder="เช่น 1234" className={input} />
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div>
+          <label className={label}>กรุ๊ปเลือด</label>
+          <select name="bloodType" defaultValue={initial?.blood_type ?? ""} className={input}>
+            <option value="">-- ไม่ระบุ --</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="AB">AB</option>
+            <option value="O">O</option>
+            <option value="ไม่ทราบ">ไม่ทราบ</option>
+          </select>
+        </div>
+        <div>
+          <label className={label}>อาชีพ / สถานศึกษา</label>
+          <input name="occupation" defaultValue={initial?.occupation ?? ""} placeholder="เช่น นักเรียน / พนักงานบริษัท" className={input} />
+        </div>
+        <div>
+          <label className={label}>ไอดีไลน์ (LINE ID)</label>
+          <input name="lineContactId" defaultValue={initial?.line_contact_id ?? ""} placeholder="เช่น @lineid" className={input} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className={label}>ชื่อเพจ / เฟซบุ๊ก</label>
+          <input name="pageName" defaultValue={initial?.page_name ?? ""} placeholder="ชื่อเฟซบุ๊กหรือเพจ" className={input} />
+        </div>
+        <div>
+          <label className={label}>ข้อมูลอื่น ๆ</label>
+          <input name="otherNotes" defaultValue={initial?.other_notes ?? ""} placeholder="รายละเอียดเพิ่มเติม" className={input} />
+        </div>
+      </div>
+
+      <div>
+        <label className={label}>ที่อยู่ปัจจุบัน</label>
+        <textarea name="address" rows={2} defaultValue={initial?.address ?? ""} placeholder="บ้านเลขที่ ถนน ตำบล อำเภอ จังหวัด" className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-primary" />
       </div>
 
       {mode === "create" && packages && packages.length > 0 && (

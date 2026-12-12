@@ -21,6 +21,12 @@ export async function updateProfile(formData: FormData) {
       parent_name: String(formData.get("parentName") || "").trim() || null,
       jersey_number: String(formData.get("jerseyNumber") || "").trim() || null,
       checkin_pin: String(formData.get("checkinPin") || "").trim() || null,
+      address: String(formData.get("address") || "").trim() || null,
+      page_name: String(formData.get("pageName") || "").trim() || null,
+      line_contact_id: String(formData.get("lineContactId") || "").trim() || null,
+      blood_type: String(formData.get("bloodType") || "").trim() || null,
+      occupation: String(formData.get("occupation") || "").trim() || null,
+      other_notes: String(formData.get("otherNotes") || "").trim() || null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", activeId);

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { consumeChallenge, getWebAuthnConfig } from "@/lib/auth/webauthn";
+import { consumeChallenge, decodePublicKeyBytea, getWebAuthnConfig } from "@/lib/auth/webauthn";
 import { getActiveMemberId } from "@/lib/auth/active-member";
 import { haversineMeters } from "@/lib/geo";
 
@@ -27,10 +27,6 @@ export async function POST(req: Request) {
 
   if (!cred) return NextResponse.json({ error: "ไม่พบข้อมูลลายนิ้วมือ" }, { status: 404 });
 
-  const rawKey = typeof cred.public_key === "string"
-    ? Uint8Array.from(Buffer.from(cred.public_key.replace(/^\\x/, ""), "hex")) as Uint8Array<ArrayBuffer>
-    : Uint8Array.from(cred.public_key as Uint8Array) as Uint8Array<ArrayBuffer>;
-
   const { rpID, origin } = getWebAuthnConfig();
   const verification = await verifyAuthenticationResponse({
     response,
@@ -39,7 +35,7 @@ export async function POST(req: Request) {
     expectedRPID: rpID,
     credential: {
       id: cred.id,
-      publicKey: rawKey,
+      publicKey: decodePublicKeyBytea(cred.public_key),
       counter: Number(cred.counter),
       transports: cred.transports ?? undefined,
     },

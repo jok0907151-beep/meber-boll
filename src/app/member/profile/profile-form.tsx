@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { updateProfile } from "./actions";
 
 type ProfileData = {
+  member_code?: string | null;
   full_name: string;
   phone: string | null;
   bank_account_name: string | null;
@@ -12,6 +13,12 @@ type ProfileData = {
   parent_name: string | null;
   jersey_number: string | null;
   checkin_pin?: string | null;
+  address?: string | null;
+  page_name?: string | null;
+  line_contact_id?: string | null;
+  blood_type?: string | null;
+  occupation?: string | null;
+  other_notes?: string | null;
 };
 
 export function ProfileForm({
@@ -52,7 +59,14 @@ export function ProfileForm({
   return (
     <div className="space-y-5">
       <form action={updateProfile} className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
-        <h2 className="font-bold text-ink">ข้อมูลส่วนตัว</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-ink">ข้อมูลส่วนตัว</h2>
+          {profile.member_code && (
+            <span className="rounded-full bg-accent-blue px-3 py-1 text-xs font-bold text-secondary">
+              รหัสสมาชิก: {profile.member_code}
+            </span>
+          )}
+        </div>
         <div>
           <label className="mb-1 block text-xs font-bold text-muted">ชื่อ-นามสกุล</label>
           <input name="fullName" defaultValue={profile.full_name} required className={input} />
@@ -93,6 +107,41 @@ export function ProfileForm({
         <div>
           <label className="mb-1 block text-xs font-bold text-muted">PIN เช็กชื่อที่แท็บเล็ตสนาม (4-6 หลัก)</label>
           <input name="checkinPin" defaultValue={profile.checkin_pin ?? ""} maxLength={6} placeholder="เช่น 1234" className={input} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">กรุ๊ปเลือด</label>
+            <select name="bloodType" defaultValue={profile.blood_type ?? ""} className={input}>
+              <option value="">-- ไม่ระบุ --</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="AB">AB</option>
+              <option value="O">O</option>
+              <option value="ไม่ทราบ">ไม่ทราบ</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">อาชีพ / สถานศึกษา</label>
+            <input name="occupation" defaultValue={profile.occupation ?? ""} className={input} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">ไอดีไลน์ (LINE ID)</label>
+            <input name="lineContactId" defaultValue={profile.line_contact_id ?? ""} className={input} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">ชื่อเพจ / เฟซบุ๊ก</label>
+            <input name="pageName" defaultValue={profile.page_name ?? ""} className={input} />
+          </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-muted">ที่อยู่ปัจจุบัน</label>
+          <textarea name="address" rows={2} defaultValue={profile.address ?? ""} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm" />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-muted">ข้อมูลอื่น ๆ</label>
+          <input name="otherNotes" defaultValue={profile.other_notes ?? ""} className={input} />
         </div>
         <button className="min-h-11 w-full rounded-xl bg-primary font-bold text-white hover:bg-primary-dark">
           บันทึกข้อมูล

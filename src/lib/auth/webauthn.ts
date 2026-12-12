@@ -8,6 +8,18 @@ export function getWebAuthnConfig() {
   };
 }
 
+export function encodePublicKeyBytea(publicKey: Uint8Array): string {
+  return "\\x" + Buffer.from(publicKey).toString("hex");
+}
+
+export function decodePublicKeyBytea(raw: unknown): Uint8Array<ArrayBuffer> {
+  if (typeof raw === "string") {
+    const clean = raw.startsWith("\\x") ? raw.slice(2) : raw;
+    return Uint8Array.from(Buffer.from(clean, "hex")) as Uint8Array<ArrayBuffer>;
+  }
+  return Uint8Array.from(raw as Uint8Array) as Uint8Array<ArrayBuffer>;
+}
+
 export async function saveChallenge(
   challenge: string,
   type: "registration" | "authentication" | "reauth",

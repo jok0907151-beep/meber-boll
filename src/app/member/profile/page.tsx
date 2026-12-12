@@ -16,7 +16,7 @@ export default async function ProfilePage() {
   const [{ data: profile }, { data: creds }, { data: ageRow }, { data: mentees }] = await Promise.all([
     sb
       .from("profiles")
-      .select("full_name, phone, bank_account_name, birth_date, age_group, parent_name, jersey_number, checkin_pin, mentor_id")
+      .select("member_code, full_name, phone, bank_account_name, birth_date, age_group, parent_name, jersey_number, checkin_pin, address, page_name, line_contact_id, blood_type, occupation, other_notes, mentor_id")
       .eq("id", activeId)
       .single(),
     sb.from("webauthn_credentials").select("id, device_name, created_at").eq("user_id", user!.id),

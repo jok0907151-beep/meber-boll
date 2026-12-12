@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { consumeChallenge, getWebAuthnConfig } from "@/lib/auth/webauthn";
+import { consumeChallenge, encodePublicKeyBytea, getWebAuthnConfig } from "@/lib/auth/webauthn";
 
 export async function POST(req: Request) {
   const sb = await createClient();
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   const { error } = await admin.from("webauthn_credentials").insert({
     id: credential.id,
     user_id: user.id,
-    public_key: Buffer.from(credential.publicKey).toString("hex"),
+    public_key: encodePublicKeyBytea(credential.publicKey),
     counter: credential.counter,
     transports: response.response?.transports ?? [],
     device_name: deviceName || "อุปกรณ์ของฉัน",
