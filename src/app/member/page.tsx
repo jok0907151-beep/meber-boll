@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { MemberQR } from "./member-qr";
+
+export const instant = false;
+
+export default async function MemberHome() {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  const [{ data: profile }, { data: ms }, { data: bills }] = await Promise.all([
+    sb.from("profiles").select("full_name, age_group").eq("id", user!.id).single(),
+    sb.from("memberships").select("end_date, packages(name)").eq("member_id", user!.id).order("end_date", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("invoices").select("id, unique_amount, due_date").eq("member_id", user!.id).eq("status", "unpaid"),
+  ]);
+  const end = ms?.end_date ? new Date(ms.end_date) : null;
+  const daysLeft = end ? Math.ceil((end.getTime() - Date.now()) / 86400000) : null;
+  const active = daysLeft !== null && daysLeft >= 0;
+
+  return (
+    <main className="mx-auto w-full max-w-md flex-1 px-5 py-6">
+      <p className="text-muted">สวัสดี 👋</p>
+      <h1 className="mb-5 text-2xl font-bold">{profile?.full_name || "สมาชิก"}</h1>
+
+      <section className="rounded-3xl bg-primary p-5 text-white shadow-lg">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-sm opacity-80">บัตรสมาชิก</p>
+            <p className="text-lg font-bold">คลองเรียน เอฟซี</p>
+            <p className="mt-1 text-sm opacity-90">{(ms?.packages as { name?: string } | null)?.name ?? "ยังไม่มีแพ็กเกจ"} {profile?.age_group ? `· ${profile.age_group}` : ""}</p>
+          </div>
+          <span className={`rounded-full px-3 py-1 text-xs font-bold ${active ? "bg-white text-primary" : "bg-danger text-white"}`}>
+            {active ? "ใช้งานอยู่" : "หมดอายุ"}
+          </span>
+        </div>
+        <div className="mt-4 flex items-end justify-between">
+          <div className="text-sm">
+            <p className="opacity-80">หมดอายุ</p>
+            <p className="font-bold">{end ? end.toLocaleDateString("th-TH", { dateStyle: "medium" }) : "-"}</p>
+            {active && <p className="opacity-90">เหลือ {daysLeft} วัน</p>}
+          </div>
+          <div className="rounded-xl bg-white p-2"><MemberQR value={user!.id} /></div>
+        </div>
+      </section>
+
+      <h2 className="mb-2 mt-6 font-bold">บิลค้างชำระ</h2>
+      {bills?.length ? bills.map((b) => (
+        <Link key={b.id} href={`/member/pay/${b.id}`} className="mb-2 flex items-center justify-between rounded-2xl border border-amber-200 bg-white p-4">
+          <div>
+            <p className="font-bold">฿{Number(b.unique_amount).toFixed(2)}</p>
+            <p className="text-sm text-muted">ครบกำหนด {b.due_date ?? "-"}</p>
+          </div>
+          <span className="rounded-xl bg-primary px-4 py-2 font-bold text-white">จ่ายเลย</span>
+        </Link>
+      )) : <p className="rounded-2xl bg-accent-green p-4 text-primary-dark">ไม่มีบิลค้าง 🎉</p>}
+    </main>
+  );
+}
