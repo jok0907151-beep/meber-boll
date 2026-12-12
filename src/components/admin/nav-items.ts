@@ -12,6 +12,7 @@ import {
   ArrowDownToLine,
   History,
   Settings,
+  GitFork,
 } from "lucide-react";
 
 export type ClubRole = "owner" | "finance" | "coach" | "member";
@@ -27,6 +28,7 @@ export type AdminNavItem = {
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin", label: "ตรวจสลิป & ภาพรวม", icon: LayoutDashboard, roles: ["owner", "finance"], exact: true },
   { href: "/admin/members", label: "สมาชิก", icon: Users, roles: ["owner", "finance", "coach"] },
+  { href: "/admin/lineage", label: "สายรหัส & ผังอายุ", icon: GitFork, roles: ["owner", "finance", "coach"] },
   { href: "/admin/packages", label: "แพ็กเกจ", icon: Package, roles: ["owner", "finance"] },
   { href: "/admin/finance", label: "การเงิน & กระเป๋า", icon: Wallet, roles: ["owner", "finance"], exact: true },
   { href: "/admin/finance/invoices", label: "บิล & ค้างชำระ", icon: FileText, roles: ["owner", "finance"] },

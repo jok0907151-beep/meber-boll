@@ -64,15 +64,23 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {canEdit && (
-          <form action={toggleMemberActive}>
-            <input type="hidden" name="memberId" value={member.id} />
-            <input type="hidden" name="current" value={String(member.is_active)} />
-            <button className={`min-h-10 rounded-xl px-4 text-sm font-bold ${
-              member.is_active ? "bg-red-50 text-danger hover:bg-red-100" : "bg-primary text-white hover:bg-primary-dark"
-            }`}>
-              {member.is_active ? "ปิดการใช้งานสมาชิก" : "เปิดใช้งานสมาชิก"}
-            </button>
-          </form>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/lineage"
+              className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-secondary hover:bg-slate-50"
+            >
+              ผังสายรหัส →
+            </Link>
+            <form action={toggleMemberActive}>
+              <input type="hidden" name="memberId" value={member.id} />
+              <input type="hidden" name="current" value={String(member.is_active)} />
+              <button className={`min-h-10 rounded-xl px-4 text-sm font-bold ${
+                member.is_active ? "bg-red-50 text-danger hover:bg-red-100" : "bg-primary text-white hover:bg-primary-dark"
+              }`}>
+                {member.is_active ? "ปิดการใช้งานสมาชิก" : "เปิดใช้งานสมาชิก"}
+              </button>
+            </form>
+          </div>
         )}
       </div>
 
