@@ -18,6 +18,7 @@ import {
   ClipboardCheck,
   Boxes,
   Vote,
+  ShieldCheck,
 } from "lucide-react";
 
 export type ClubRole = "owner" | "finance" | "coach" | "member";
@@ -44,6 +45,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin/attendance", label: "สรุปมาสนาม 30 วัน", group: "สนาม & LINE", icon: ClipboardCheck, roles: ["owner", "finance", "coach"] },
   { href: "/admin/inventory", label: "คลังอุปกรณ์ชมรม", group: "ระบบ", icon: Boxes, roles: ["owner", "finance", "coach"] },
   { href: "/admin/votes", label: "โหวตชมรม", group: "ระบบ", icon: Vote, roles: ["owner", "finance"] },
+  { href: "/admin/governance", label: "กฎชมรม & โปรแกรมทีม", group: "ระบบ", icon: ShieldCheck, roles: ["owner", "finance", "coach"] },
   { href: "/admin/events", label: "ตารางซ้อม & แข่งขัน", group: "สนาม & LINE", icon: CalendarDays, roles: ["owner", "coach"] },
   { href: "/admin/media", label: "รูป & วิดีโอกิจกรรม", group: "สนาม & LINE", icon: ImageIcon, roles: ["owner", "coach"] },
   { href: "/admin/announcements", label: "ประกาศชมรม", group: "สนาม & LINE", icon: Megaphone, roles: ["owner", "coach"] },

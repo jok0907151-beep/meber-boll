@@ -89,6 +89,17 @@ export default async function MemberHome() {
           <span className="rounded-xl bg-primary px-4 py-2 font-bold text-white">จ่ายเลย</span>
         </Link>
       )) : <p className="rounded-2xl bg-accent-green p-4 text-primary-dark">ไม่มีบิลค้าง 🎉</p>}
+
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <Link href="/member/activities" className="rounded-2xl bg-white p-4 text-center shadow-sm hover:border-primary">
+          <p className="text-sm font-bold">⚽ กิจกรรมชมรม</p>
+          <p className="text-xs text-muted">ยอมรับ / ปฏิเสธ</p>
+        </Link>
+        <Link href="/member/votes" className="rounded-2xl bg-white p-4 text-center shadow-sm hover:border-primary">
+          <p className="text-sm font-bold">🗳️ โหวตชมรม</p>
+          <p className="text-xs text-muted">ประธาน / ประชุม</p>
+        </Link>
+      </div>
     </main>
   );
 }
