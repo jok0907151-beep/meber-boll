@@ -17,12 +17,21 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true); setMsg("");
     const sb = createClient();
-    const { error } = mode === "login"
+    const { data: authData, error } = mode === "login"
       ? await sb.auth.signInWithPassword({ email, password })
       : await sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
+    if (error) {
+      setBusy(false);
+      return setMsg(error.message);
+    }
+    let target = "/member";
+    if (authData.user) {
+      const { data: profile } = await sb.from("profiles").select("role").eq("id", authData.user.id).single();
+      if (profile?.role === "owner" || profile?.role === "finance") target = "/admin";
+      else if (profile?.role === "coach") target = "/coach/scan";
+    }
     setBusy(false);
-    if (error) return setMsg(error.message);
-    router.push("/member");
+    router.push(target);
     router.refresh();
   }
 

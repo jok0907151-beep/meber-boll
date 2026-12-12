@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -12,3 +13,17 @@ export async function createClient() {
     },
   });
 }
+
+export const getCachedUser = cache(async () => {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  return user;
+});
+
+export const getCachedProfile = cache(async () => {
+  const user = await getCachedUser();
+  if (!user) return null;
+  const sb = await createClient();
+  const { data } = await sb.from("profiles").select("*").eq("id", user.id).single();
+  return data;
+});

@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { CheckCircle2, KeyRound, Search } from "lucide-react";
+import { Camera, CheckCircle2, KeyRound, Search } from "lucide-react";
 
 type EventOpt = { id: number; title: string; start_at: string };
 type MemberOpt = { id: string; full_name: string; nickname: string | null; age_group: string | null; hasPin: boolean };
@@ -12,7 +12,39 @@ export function KioskClient({ events, members }: { events: EventOpt[]; members: 
   const [ageFilter, setAgeFilter] = useState("all");
   const [picked, setPicked] = useState<MemberOpt | null>(null);
   const [pin, setPin] = useState("");
+  const [code10, setCode10] = useState("");
+  const [camOpen, setCamOpen] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [busy, setBusy] = useState(false);
+
+  async function startCamera() {
+    setErr("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      setCamOpen(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play();
+        }
+      }, 100);
+    } catch {
+      setErr("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้องในเบราว์เซอร์ (HTTPS)");
+    }
+  }
+
+  function capturePhoto() {
+    if (!videoRef.current) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 240;
+    canvas.getContext("2d")?.drawImage(videoRef.current, 0, 0, 320, 240);
+    setPhotoUrl(canvas.toDataURL("image/jpeg", 0.75));
+    const stream = videoRef.current.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((t) => t.stop());
+    setCamOpen(false);
+  }
   const [err, setErr] = useState("");
   const [done, setDone] = useState<{
     name: string;
@@ -35,7 +67,7 @@ export function KioskClient({ events, members }: { events: EventOpt[]; members: 
     const res = await fetch("/api/kiosk/checkin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event_id: eventId, member_id: picked.id, pin }),
+      body: JSON.stringify({ event_id: eventId, member_id: picked.id, pin, code10: code10 || undefined, photo_data_url: photoUrl || undefined }),
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
@@ -66,11 +98,36 @@ export function KioskClient({ events, members }: { events: EventOpt[]; members: 
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="พิมพ์ชื่อ หรือ ชื่อเล่น..."
+              placeholder="พิมพ์ชื่อ, ชื่อเล่น หรือรหัส 10 หลัก..."
               className="min-h-11 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"
             />
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            value={code10}
+            onChange={(e) => setCode10(e.target.value)}
+            maxLength={10}
+            placeholder="กรอกรหัสสมาชิก 10 หลัก (ถ้ามี)"
+            className="min-h-10 rounded-xl border border-slate-200 px-3 text-xs"
+          />
+          <button
+            type="button"
+            onClick={startCamera}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-800 px-3 text-xs font-bold text-white"
+          >
+            <Camera className="h-4 w-4" /> เปิดกล้องถ่ายรูปหน้า
+          </button>
+          {photoUrl && <span className="text-xs font-bold text-emerald-600">✓ ถ่ายรูปแล้ว</span>}
+        </div>
+        {camOpen && (
+          <div className="mt-3 space-y-2 rounded-xl border border-slate-200 p-3">
+            <video ref={videoRef} className="w-full max-w-xs rounded-xl bg-black" muted playsInline />
+            <button type="button" onClick={capturePhoto} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">
+              ถ่ายภาพยืนยันตัวตน
+            </button>
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {ageGroups.map((g) => (
             <button
