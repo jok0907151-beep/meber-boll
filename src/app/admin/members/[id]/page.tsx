@@ -66,6 +66,12 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <Link
+              href={`/admin/members/${member.id}/card`}
+              className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-ink hover:bg-slate-50"
+            >
+              🖨️ พิมพ์บัตร QR
+            </Link>
+            <Link
               href="/admin/lineage"
               className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-secondary hover:bg-slate-50"
             >

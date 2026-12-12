@@ -11,6 +11,7 @@ type ProfileData = {
   age_group: string | null;
   parent_name: string | null;
   jersey_number: string | null;
+  checkin_pin?: string | null;
 };
 
 export function ProfileForm({
@@ -88,6 +89,10 @@ export function ProfileForm({
         <div>
           <label className="mb-1 block text-xs font-bold text-muted">ชื่อผู้ปกครอง (กรณีเยาวชน)</label>
           <input name="parentName" defaultValue={profile.parent_name ?? ""} className={input} />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-muted">PIN เช็กชื่อที่แท็บเล็ตสนาม (4-6 หลัก)</label>
+          <input name="checkinPin" defaultValue={profile.checkin_pin ?? ""} maxLength={6} placeholder="เช่น 1234" className={input} />
         </div>
         <button className="min-h-11 w-full rounded-xl bg-primary font-bold text-white hover:bg-primary-dark">
           บันทึกข้อมูล

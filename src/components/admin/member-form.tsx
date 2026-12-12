@@ -19,6 +19,7 @@ type MemberInitial = {
   parent_name?: string | null;
   emergency_phone?: string | null;
   medical_note?: string | null;
+  checkin_pin?: string | null;
   is_active?: boolean;
 };
 
@@ -168,7 +169,7 @@ export function MemberForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <label className={label}>ชื่อผู้ปกครอง (กรณีเยาวชน)</label>
           <input name="parentName" defaultValue={initial?.parent_name ?? ""} className={input} />
@@ -176,6 +177,10 @@ export function MemberForm({
         <div>
           <label className={label}>โรคประจำตัว / แพ้ยา / หมายเหตุ</label>
           <input name="medicalNote" defaultValue={initial?.medical_note ?? ""} placeholder="ไม่มี" className={input} />
+        </div>
+        <div>
+          <label className={label}>PIN เช็กชื่อแท็บเล็ตสนาม (4-6 หลัก)</label>
+          <input name="checkinPin" defaultValue={initial?.checkin_pin ?? ""} maxLength={6} placeholder="เช่น 1234" className={input} />
         </div>
       </div>
 

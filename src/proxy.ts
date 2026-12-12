@@ -21,10 +21,10 @@ export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
   if (!user) {
-    if (path.startsWith("/api/admin") || path.startsWith("/api/coach")) {
+    if (path.startsWith("/api/admin") || path.startsWith("/api/coach") || path.startsWith("/api/kiosk")) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
-    if (path.startsWith("/member") || path.startsWith("/admin") || path.startsWith("/coach")) {
+    if (path.startsWith("/member") || path.startsWith("/admin") || path.startsWith("/coach") || path.startsWith("/kiosk")) {
       return NextResponse.redirect(new URL("/login", req.url));
     }
   }
@@ -32,5 +32,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/member/:path*", "/admin/:path*", "/coach/:path*", "/api/admin/:path*", "/api/coach/:path*"],
+  matcher: ["/member/:path*", "/admin/:path*", "/coach/:path*", "/kiosk/:path*", "/api/admin/:path*", "/api/coach/:path*", "/api/kiosk/:path*"],
 };

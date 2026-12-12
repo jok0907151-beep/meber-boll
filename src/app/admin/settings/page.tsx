@@ -16,6 +16,9 @@ export default async function SettingsPage() {
 
   const promptpayId = String(map.get("promptpay_id") ?? "0000000000").replace(/^"|"$/g, "");
   const autoMatch = map.get("auto_match_enabled") === true || map.get("auto_match_enabled") === "true";
+  const coachFieldPay = map.get("coach_field_pay_enabled") !== false && map.get("coach_field_pay_enabled") !== "false";
+  const kioskEnabled = map.get("kiosk_enabled") !== false && map.get("kiosk_enabled") !== "false";
+  const selfCheckinEnabled = map.get("self_checkin_enabled") !== false && map.get("self_checkin_enabled") !== "false";
   const sources = Array.isArray(map.get("line_bank_feed_sources"))
     ? (map.get("line_bank_feed_sources") as string[]).join(", ")
     : "";
@@ -71,6 +74,22 @@ export default async function SettingsPage() {
             placeholder="เช่น C1234abcd..., U9876efgh..."
             className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
           />
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-primary/20 bg-accent-green/30 p-4">
+          <p className="text-sm font-bold text-primary-dark">โหมดเช็กชื่อและเก็บเงินหน้าสนาม (เปิด/ปิดได้ตามต้องการ)</p>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="coachFieldPayEnabled" defaultChecked={coachFieldPay} className="h-4 w-4 accent-primary" />
+            <span>เปิดให้โค้ชเก็บเงินสด / โชว์ QR PromptPay ทันทีในหน้าสแกน (`/coach/scan`)</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="kioskEnabled" defaultChecked={kioskEnabled} className="h-4 w-4 accent-primary" />
+            <span>เปิดโหมดแท็บเล็ตสนาม (`/kiosk`) ให้สมาชิกกดชื่อ + PIN 4 หลักเช็กชื่อเอง</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="selfCheckinEnabled" defaultChecked={selfCheckinEnabled} className="h-4 w-4 accent-primary" />
+            <span>เปิดโหมดสแกน QR สนาม (`/member/self-checkin`) ให้สมาชิกเช็กชื่อจากมือถือตัวเอง</span>
+          </label>
         </div>
 
         <div>

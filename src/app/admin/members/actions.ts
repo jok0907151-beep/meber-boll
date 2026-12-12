@@ -47,6 +47,7 @@ export async function createMemberAdmin(formData: FormData) {
       parent_name: str(formData, "parentName"),
       emergency_phone: str(formData, "emergencyPhone"),
       medical_note: str(formData, "medicalNote"),
+      checkin_pin: str(formData, "checkinPin"),
       is_active: isActive,
       updated_at: new Date().toISOString(),
     })
@@ -129,6 +130,7 @@ export async function updateMemberFull(formData: FormData) {
       parent_name: str(formData, "parentName"),
       emergency_phone: str(formData, "emergencyPhone"),
       medical_note: str(formData, "medicalNote"),
+      checkin_pin: str(formData, "checkinPin"),
       is_active: isActive,
       updated_at: new Date().toISOString(),
     })

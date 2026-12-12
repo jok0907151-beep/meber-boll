@@ -13,6 +13,9 @@ export async function saveSettings(formData: FormData) {
 
   const promptpayId = String(formData.get("promptpayId") || "").trim();
   const autoMatch = formData.get("autoMatchEnabled") === "on";
+  const coachFieldPay = formData.get("coachFieldPayEnabled") === "on";
+  const kioskEnabled = formData.get("kioskEnabled") === "on";
+  const selfCheckinEnabled = formData.get("selfCheckinEnabled") === "on";
   const rawSources = String(formData.get("bankFeedSources") || "")
     .split(",")
     .map((s) => s.trim())
@@ -25,6 +28,9 @@ export async function saveSettings(formData: FormData) {
   await Promise.all([
     sb.from("settings").upsert({ key: "promptpay_id", value: promptpayId }),
     sb.from("settings").upsert({ key: "auto_match_enabled", value: autoMatch }),
+    sb.from("settings").upsert({ key: "coach_field_pay_enabled", value: coachFieldPay }),
+    sb.from("settings").upsert({ key: "kiosk_enabled", value: kioskEnabled }),
+    sb.from("settings").upsert({ key: "self_checkin_enabled", value: selfCheckinEnabled }),
     sb.from("settings").upsert({ key: "line_bank_feed_sources", value: rawSources }),
     ...(ageGroups.length > 0 ? [sb.from("settings").upsert({ key: "age_groups", value: ageGroups })] : []),
   ]);
@@ -34,7 +40,7 @@ export async function saveSettings(formData: FormData) {
     action: "update_settings",
     entity: "settings",
     entity_id: "global",
-    after: { promptpayId, autoMatch, bankFeedSources: rawSources, ageGroups },
+    after: { promptpayId, autoMatch, coachFieldPay, kioskEnabled, selfCheckinEnabled, bankFeedSources: rawSources, ageGroups },
   });
 
   revalidatePath("/admin/settings");

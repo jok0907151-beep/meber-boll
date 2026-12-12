@@ -44,6 +44,6 @@ export async function POST(req: Request) {
   const active = ms?.end_date ? new Date(ms.end_date) >= new Date() : false;
   return NextResponse.json({
     ok: true,
-    member: { fullName: member.full_name, ageGroup: member.age_group, active },
+    member: { id: member.id, fullName: member.full_name, ageGroup: member.age_group, active },
   });
 }

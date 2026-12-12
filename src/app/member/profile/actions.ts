@@ -20,6 +20,7 @@ export async function updateProfile(formData: FormData) {
       age_group: String(formData.get("ageGroup") || "").trim() || null,
       parent_name: String(formData.get("parentName") || "").trim() || null,
       jersey_number: String(formData.get("jerseyNumber") || "").trim() || null,
+      checkin_pin: String(formData.get("checkinPin") || "").trim() || null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", activeId);
