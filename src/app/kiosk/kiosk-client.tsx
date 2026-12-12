@@ -61,13 +61,13 @@ export function KioskClient({ events, members }: { events: EventOpt[]; members: 
 
   async function submitPin(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!picked || !eventId) return;
+    if ((!picked && !code10.trim()) || !eventId) return;
     setBusy(true);
     setErr("");
     const res = await fetch("/api/kiosk/checkin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event_id: eventId, member_id: picked.id, pin, code10: code10 || undefined, photo_data_url: photoUrl || undefined }),
+      body: JSON.stringify({ event_id: eventId, member_id: picked?.id, pin, code10: code10.trim() || undefined, photo_data_url: photoUrl || undefined }),
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
@@ -78,6 +78,8 @@ export function KioskClient({ events, members }: { events: EventOpt[]; members: 
     setDone({ name: j.member.fullName, active: j.member.active, payPrompt: j.payPrompt });
     setPicked(null);
     setPin("");
+    setCode10("");
+    setPhotoUrl(null);
   }
 
   return (
@@ -111,6 +113,16 @@ export function KioskClient({ events, members }: { events: EventOpt[]; members: 
             placeholder="กรอกรหัสสมาชิก 10 หลัก (ถ้ามี)"
             className="min-h-10 rounded-xl border border-slate-200 px-3 text-xs"
           />
+          {code10.trim().length > 0 && !picked && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => submitPin()}
+              className="min-h-10 rounded-xl bg-primary px-3 text-xs font-bold text-white disabled:opacity-60"
+            >
+              เช็กชื่อด้วยรหัส
+            </button>
+          )}
           <button
             type="button"
             onClick={startCamera}

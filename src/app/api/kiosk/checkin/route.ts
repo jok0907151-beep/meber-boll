@@ -14,23 +14,36 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  const { event_id, member_id, pin } = (await req.json().catch(() => ({}))) as {
+  const { event_id, member_id, pin, code10 } = (await req.json().catch(() => ({}))) as {
     event_id?: number;
     member_id?: string;
     pin?: string;
+    code10?: string;
   };
-  if (!event_id || !member_id) {
-    return NextResponse.json({ error: "ข้อมูลไม่ครบ" }, { status: 400 });
+  const trimmedCode = (code10 || "").trim();
+  if (!event_id || (!member_id && !trimmedCode)) {
+    return NextResponse.json({ error: "ข้อมูลไม่ครบ (กรุณาเลือกชื่อหรือกรอกรหัส 10 หลัก)" }, { status: 400 });
   }
 
   const admin = createAdminClient();
+  let resolvedMemberId = member_id;
+  if (!resolvedMemberId && trimmedCode) {
+    const { data: found } = await admin
+      .from("profiles")
+      .select("id")
+      .or(`member_code_10.eq.${trimmedCode},member_code.eq.${trimmedCode}`)
+      .maybeSingle();
+    if (!found) return NextResponse.json({ error: "ไม่พบรหัสสมาชิกนี้" }, { status: 404 });
+    resolvedMemberId = found.id;
+  }
+
   const [{ data: flag }, { data: member }, { data: ms }] = await Promise.all([
     admin.from("settings").select("value").eq("key", "kiosk_enabled").maybeSingle(),
-    admin.from("profiles").select("id, full_name, age_group, checkin_pin").eq("id", member_id).maybeSingle(),
+    admin.from("profiles").select("id, full_name, age_group, checkin_pin, is_goalkeeper").eq("id", resolvedMemberId!).maybeSingle(),
     admin
       .from("memberships")
       .select("end_date")
-      .eq("member_id", member_id)
+      .eq("member_id", resolvedMemberId!)
       .eq("status", "active")
       .order("end_date", { ascending: false })
       .limit(1)
@@ -47,11 +60,11 @@ export async function POST(req: Request) {
   }
 
   await admin.from("attendance").upsert(
-    { event_id, member_id, status: "present", checked_by: user.id, checked_at: new Date().toISOString() },
+    { event_id, member_id: member.id, status: "present", checked_by: user.id, checked_at: new Date().toISOString() },
     { onConflict: "event_id,member_id" }
   );
 
-  const active = ms?.end_date ? new Date(ms.end_date) >= new Date() : false;
+  const active = (ms?.end_date ? new Date(ms.end_date) >= new Date() : false) || !!member.is_goalkeeper;
   let payPrompt: { uniqueAmount: number; payload: string; invoiceId: number } | null = null;
 
   if (!active) {
@@ -66,7 +79,7 @@ export async function POST(req: Request) {
       const { data: inv } = await admin
         .from("invoices")
         .insert({
-          member_id,
+          member_id: member.id,
           package_id: pkg.id,
           amount: pkg.price,
           unique_amount: uniqueAmount,
