@@ -16,6 +16,12 @@ export async function saveSettings(formData: FormData) {
   const coachFieldPay = formData.get("coachFieldPayEnabled") === "on";
   const kioskEnabled = formData.get("kioskEnabled") === "on";
   const selfCheckinEnabled = formData.get("selfCheckinEnabled") === "on";
+  const requireMemberConfirm = formData.get("requireMemberConfirm") === "on";
+  const dynamicQrEnabled = formData.get("dynamicQrEnabled") === "on";
+  const geofenceEnabled = formData.get("geofenceEnabled") === "on";
+  const fieldLat = String(formData.get("fieldLat") || "7.0086").trim();
+  const fieldLng = String(formData.get("fieldLng") || "100.4747").trim();
+  const fieldRadiusM = String(formData.get("fieldRadiusM") || "250").trim();
   const rawSources = String(formData.get("bankFeedSources") || "")
     .split(",")
     .map((s) => s.trim())
@@ -31,6 +37,12 @@ export async function saveSettings(formData: FormData) {
     sb.from("settings").upsert({ key: "coach_field_pay_enabled", value: coachFieldPay }),
     sb.from("settings").upsert({ key: "kiosk_enabled", value: kioskEnabled }),
     sb.from("settings").upsert({ key: "self_checkin_enabled", value: selfCheckinEnabled }),
+    sb.from("settings").upsert({ key: "require_member_confirm_manual", value: requireMemberConfirm }),
+    sb.from("settings").upsert({ key: "dynamic_qr_enabled", value: dynamicQrEnabled }),
+    sb.from("settings").upsert({ key: "geofence_enabled", value: geofenceEnabled }),
+    sb.from("settings").upsert({ key: "field_lat", value: fieldLat }),
+    sb.from("settings").upsert({ key: "field_lng", value: fieldLng }),
+    sb.from("settings").upsert({ key: "field_radius_m", value: fieldRadiusM }),
     sb.from("settings").upsert({ key: "line_bank_feed_sources", value: rawSources }),
     ...(ageGroups.length > 0 ? [sb.from("settings").upsert({ key: "age_groups", value: ageGroups })] : []),
   ]);

@@ -22,10 +22,18 @@ export function FingerprintCheckinButton({ eventId }: { eventId?: number }) {
       }
       const { options, challengeId } = await optRes.json();
       const assertion = await startAuthentication({ optionsJSON: options });
+      const coords = await new Promise<{ lat?: number; lng?: number }>((resolve) => {
+        if (!("geolocation" in navigator)) return resolve({});
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve({}),
+          { timeout: 3000 }
+        );
+      });
       const verRes = await fetch("/api/member/fingerprint-checkin/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ challengeId, response: assertion, eventId }),
+        body: JSON.stringify({ challengeId, response: assertion, eventId, ...coords }),
       });
       const j = await verRes.json().catch(() => ({}));
       if (!verRes.ok) {

@@ -1,49 +1,87 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verifyMemberQr } from "@/lib/qr-token";
+import { notifyMember } from "@/lib/line/notify";
 
 export async function POST(req: Request) {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const { data: me } = await sb.from("profiles").select("role").eq("id", user.id).single();
+  const { data: me } = await sb.from("profiles").select("role, full_name").eq("id", user.id).single();
   if (!me || !["owner", "finance", "coach"].includes(me.role)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  const { event_id, member_id, status = "present" } = (await req.json().catch(() => ({}))) as {
+  const { event_id, member_id, mode = "qr" } = (await req.json().catch(() => ({}))) as {
     event_id?: number;
     member_id?: string;
-    status?: "present" | "late";
+    mode?: "qr" | "manual";
   };
   if (!event_id || !member_id) {
     return NextResponse.json({ error: "missing event_id or member_id" }, { status: 400 });
   }
 
   const admin = createAdminClient();
-  const [{ data: member }, { data: ms }] = await Promise.all([
-    admin.from("profiles").select("id, full_name, age_group").eq("id", member_id).maybeSingle(),
+  let resolvedMemberId = member_id;
+  let proofMethod = "manual";
+
+  if (mode === "qr") {
+    const verified = verifyMemberQr(member_id, false);
+    if (!verified.valid || !verified.memberId) {
+      return NextResponse.json({ error: "QR หมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชบัตรสมาชิก" }, { status: 400 });
+    }
+    resolvedMemberId = verified.memberId;
+    proofMethod = verified.isDynamic ? "qr_dynamic" : "qr_static";
+  }
+
+  const [{ data: member }, { data: ms }, { data: confirmFlag }, { data: ev }] = await Promise.all([
+    admin.from("profiles").select("id, full_name, age_group").eq("id", resolvedMemberId).maybeSingle(),
     admin
       .from("memberships")
       .select("end_date")
-      .eq("member_id", member_id)
+      .eq("member_id", resolvedMemberId)
       .order("end_date", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    admin.from("settings").select("value").eq("key", "require_member_confirm_manual").maybeSingle(),
+    admin.from("events").select("title").eq("id", event_id).maybeSingle(),
   ]);
 
   if (!member) return NextResponse.json({ error: "ไม่พบสมาชิกจาก QR นี้" }, { status: 404 });
 
+  const needConfirm = mode === "manual" && confirmFlag?.value !== false && confirmFlag?.value !== "false";
+  const attStatus = needConfirm ? "pending_confirm" : "present";
+
   const { error } = await admin.from("attendance").upsert(
-    { event_id, member_id, status, checked_by: user.id, checked_at: new Date().toISOString() },
+    {
+      event_id,
+      member_id: resolvedMemberId,
+      status: attStatus,
+      proof_method: needConfirm ? "manual_pending" : proofMethod,
+      checked_by: user.id,
+      checked_at: new Date().toISOString(),
+      confirmed_at: needConfirm ? null : new Date().toISOString(),
+    },
     { onConflict: "event_id,member_id" }
   );
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
+  if (needConfirm) {
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://meber-boll.vercel.app";
+    await notifyMember(resolvedMemberId, "attendance_confirm", `att_confirm:${event_id}:${resolvedMemberId}:${Date.now()}`, [
+      {
+        type: "text",
+        text: `🔔 ${me.full_name || "โค้ช/แอดมิน"} กดเช็กชื่อให้คุณในกิจกรรม "${ev?.title ?? "ซ้อม"}"\nกรุณากดยืนยันว่าคุณมาจริงที่: ${appUrl}/member`,
+      },
+    ]).catch(() => {});
+  }
+
   const active = ms?.end_date ? new Date(ms.end_date) >= new Date() : false;
   return NextResponse.json({
     ok: true,
+    pendingConfirm: needConfirm,
     member: { id: member.id, fullName: member.full_name, ageGroup: member.age_group, active },
   });
 }

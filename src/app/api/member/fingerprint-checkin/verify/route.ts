@@ -4,13 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { consumeChallenge, getWebAuthnConfig } from "@/lib/auth/webauthn";
 import { getActiveMemberId } from "@/lib/auth/active-member";
+import { haversineMeters } from "@/lib/geo";
 
 export async function POST(req: Request) {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const { challengeId, response, eventId } = await req.json();
+  const { challengeId, response, eventId, lat, lng } = await req.json();
   const challengeRow = await consumeChallenge(challengeId, "reauth");
   if (!challengeRow || challengeRow.user_id !== user.id) {
     return NextResponse.json({ error: "หมดเวลาสแกน กรุณาลองใหม่" }, { status: 400 });
@@ -55,6 +56,30 @@ export async function POST(req: Request) {
 
   const activeId = await getActiveMemberId(user.id);
 
+  // ตรวจ GPS สนาม (ถ้าเปิดใช้งาน geofence_enabled)
+  const { data: geoRows } = await admin
+    .from("settings")
+    .select("key, value")
+    .in("key", ["geofence_enabled", "field_lat", "field_lng", "field_radius_m"]);
+  const geoMap = new Map((geoRows ?? []).map((r) => [r.key, r.value]));
+  const geoEnabled = geoMap.get("geofence_enabled") === true || geoMap.get("geofence_enabled") === "true";
+
+  if (geoEnabled) {
+    if (typeof lat !== "number" || typeof lng !== "number") {
+      return NextResponse.json({ error: "กรุณาเปิดตำแหน่ง GPS เพื่อยืนยันว่าอยู่ที่สนาม" }, { status: 400 });
+    }
+    const fLat = Number(geoMap.get("field_lat") ?? 7.0086);
+    const fLng = Number(geoMap.get("field_lng") ?? 100.4747);
+    const radius = Number(geoMap.get("field_radius_m") ?? 250);
+    const dist = haversineMeters(lat, lng, fLat, fLng);
+    if (dist > radius) {
+      return NextResponse.json(
+        { error: `คุณอยู่นอกพื้นที่สนาม (${Math.round(dist)} ม. > ${radius} ม.)` },
+        { status: 403 }
+      );
+    }
+  }
+
   // หากไม่ส่ง eventId มา ให้หากิจกรรมล่าสุดของวันนี้หรือใกล้ที่สุด
   let targetEventId = Number(eventId || 0);
   let eventTitle = "";
@@ -85,6 +110,10 @@ export async function POST(req: Request) {
       event_id: targetEventId,
       member_id: activeId,
       status: "present",
+      proof_method: "fingerprint",
+      confirmed_at: new Date().toISOString(),
+      lat: typeof lat === "number" ? lat : null,
+      lng: typeof lng === "number" ? lng : null,
       checked_by: user.id,
       checked_at: new Date().toISOString(),
     },

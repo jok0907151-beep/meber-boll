@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveMemberId } from "@/lib/auth/active-member";
 import { FingerprintCheckinButton } from "@/components/member/fingerprint-checkin-button";
+import { ConfirmAttendanceCard } from "@/components/member/confirm-attendance-card";
+import { signMemberQr } from "@/lib/qr-token";
 import { MemberQR } from "./member-qr";
 
 export const instant = false;
@@ -14,11 +16,20 @@ export default async function MemberHome() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   const activeId = await getActiveMemberId(user!.id);
-  const [{ data: profile }, { data: ms }, { data: bills }] = await Promise.all([
+  const [{ data: profile }, { data: ms }, { data: bills }, { data: dynFlag }, { data: pendingAtt }] = await Promise.all([
     sb.from("profiles").select("full_name, age_group, line_user_id").eq("id", activeId).single(),
     sb.from("memberships").select("end_date, packages(name)").eq("member_id", activeId).order("end_date", { ascending: false }).limit(1).maybeSingle(),
     sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", activeId).in("status", ["unpaid", "overdue"]),
+    sb.from("settings").select("value").eq("key", "dynamic_qr_enabled").maybeSingle(),
+    sb.from("attendance").select("id, checked_at, events(title)").eq("member_id", activeId).eq("status", "pending_confirm").order("checked_at", { ascending: false }),
   ]);
+  const isDynamicQr = dynFlag?.value !== false && dynFlag?.value !== "false";
+  const qrPayload = isDynamicQr ? signMemberQr(activeId) : activeId;
+  const pendingItems = (pendingAtt ?? []).map((a) => ({
+    id: a.id,
+    eventTitle: (a.events as { title?: string } | null)?.title ?? "ฝึกซ้อม",
+    checkedAt: a.checked_at,
+  }));
   const end = ms?.end_date ? new Date(ms.end_date) : null;
   const daysLeft = ms?.end_date ? calcDaysLeft(ms.end_date) : null;
   const active = daysLeft !== null && daysLeft >= 0;
@@ -45,9 +56,11 @@ export default async function MemberHome() {
             <p className="font-bold">{end ? end.toLocaleDateString("th-TH", { dateStyle: "medium" }) : "-"}</p>
             {active && <p className="opacity-90">เหลือ {daysLeft} วัน</p>}
           </div>
-          <div className="rounded-xl bg-white p-2"><MemberQR value={activeId} /></div>
+          <div className="rounded-xl bg-white p-2"><MemberQR value={qrPayload} dynamic={isDynamicQr} /></div>
         </div>
       </section>
+
+      <ConfirmAttendanceCard items={pendingItems} />
 
       <FingerprintCheckinButton />
 

@@ -24,7 +24,7 @@ export function QrScanner({
   const [scanning, setScanning] = useState(false);
   const [showEventQr, setShowEventQr] = useState(false);
   const [manualId, setManualId] = useState("");
-  const [result, setResult] = useState<{ id: string; name: string; age: string | null; active: boolean } | null>(null);
+  const [result, setResult] = useState<{ id: string; name: string; age: string | null; active: boolean; pendingConfirm?: boolean } | null>(null);
   const [qrPay, setQrPay] = useState<{ invoiceId: number; uniqueAmount: number; payload: string } | null>(null);
   const [payMsg, setPayMsg] = useState("");
   const [busyPay, setBusyPay] = useState(false);
@@ -32,7 +32,7 @@ export function QrScanner({
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastScanRef = useRef<{ id: string; at: number }>({ id: "", at: 0 });
 
-  async function checkIn(memberId: string) {
+  async function checkIn(memberId: string, mode: "qr" | "manual" = "qr") {
     if (!eventId) return;
     setErr("");
     setQrPay(null);
@@ -40,14 +40,20 @@ export function QrScanner({
     const res = await fetch("/api/coach/attendance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event_id: eventId, member_id: memberId }),
+      body: JSON.stringify({ event_id: eventId, member_id: memberId, mode }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
       setErr(j.error || "เช็กชื่อไม่สำเร็จ");
       return;
     }
-    setResult({ id: j.member.id, name: j.member.fullName, age: j.member.ageGroup, active: j.member.active });
+    setResult({
+      id: j.member.id,
+      name: j.member.fullName,
+      age: j.member.ageGroup,
+      active: j.member.active,
+      pendingConfirm: j.pendingConfirm,
+    });
   }
 
   async function collectFieldPay(method: "cash" | "promptpay" | "confirm_qr", invoiceId?: number) {
@@ -188,7 +194,9 @@ export function QrScanner({
           <div className="flex items-center gap-3">
             <CheckCircle2 className={`h-8 w-8 shrink-0 ${result.active ? "text-primary-dark" : "text-amber-600"}`} />
             <div>
-              <p className="font-bold text-ink">เช็กชื่อสำเร็จ: {result.name}</p>
+              <p className="font-bold text-ink">
+                {result.pendingConfirm ? `⏳ รอสมาชิกกดยืนยัน: ${result.name}` : `เช็กชื่อสำเร็จ: ${result.name}`}
+              </p>
               <p className="text-xs text-ink">
                 รุ่น {result.age ?? "-"} · สถานะสมาชิก: {result.active ? "ใช้งานอยู่ ✅" : "หมดอายุ / ยังไม่มีแพ็กเกจ ⚠️"}
               </p>
@@ -257,7 +265,7 @@ export function QrScanner({
           <button
             type="button"
             disabled={!manualId || !eventId}
-            onClick={() => checkIn(manualId)}
+            onClick={() => checkIn(manualId, "manual")}
             className="min-h-11 rounded-xl bg-secondary px-4 text-sm font-bold text-white disabled:opacity-50"
           >
             เช็กชื่อ

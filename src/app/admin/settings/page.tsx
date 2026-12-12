@@ -19,6 +19,12 @@ export default async function SettingsPage() {
   const coachFieldPay = map.get("coach_field_pay_enabled") !== false && map.get("coach_field_pay_enabled") !== "false";
   const kioskEnabled = map.get("kiosk_enabled") !== false && map.get("kiosk_enabled") !== "false";
   const selfCheckinEnabled = map.get("self_checkin_enabled") !== false && map.get("self_checkin_enabled") !== "false";
+  const requireMemberConfirm = map.get("require_member_confirm_manual") !== false && map.get("require_member_confirm_manual") !== "false";
+  const dynamicQrEnabled = map.get("dynamic_qr_enabled") !== false && map.get("dynamic_qr_enabled") !== "false";
+  const geofenceEnabled = map.get("geofence_enabled") === true || map.get("geofence_enabled") === "true";
+  const fieldLat = String(map.get("field_lat") ?? "7.0086").replace(/^"|"$/g, "");
+  const fieldLng = String(map.get("field_lng") ?? "100.4747").replace(/^"|"$/g, "");
+  const fieldRadiusM = String(map.get("field_radius_m") ?? "250").replace(/^"|"$/g, "");
   const sources = Array.isArray(map.get("line_bank_feed_sources"))
     ? (map.get("line_bank_feed_sources") as string[]).join(", ")
     : "";
@@ -90,6 +96,36 @@ export default async function SettingsPage() {
             <input type="checkbox" name="selfCheckinEnabled" defaultChecked={selfCheckinEnabled} className="h-4 w-4 accent-primary" />
             <span>เปิดโหมดสแกน QR สนาม (`/member/self-checkin`) ให้สมาชิกเช็กชื่อจากมือถือตัวเอง</span>
           </label>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-secondary/20 bg-accent-blue/30 p-4">
+          <p className="text-sm font-bold text-secondary">ระบบป้องกันการแกล้งกันในการเช็กชื่อ</p>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="requireMemberConfirm" defaultChecked={requireMemberConfirm} className="h-4 w-4 accent-primary" />
+            <span>แอดมิน/โค้ชกดเช็กชื่อแบบ Manual → ต้องรอสมาชิกกด &quot;อนุญาต/ยืนยัน&quot; บนมือถือตัวเอง</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="dynamicQrEnabled" defaultChecked={dynamicQrEnabled} className="h-4 w-4 accent-primary" />
+            <span>บัตร QR สมาชิกเปลี่ยนรหัสทุก 60 วินาที (Dynamic QR กันแคปหน้าจอส่งต่อ)</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="geofenceEnabled" defaultChecked={geofenceEnabled} className="h-4 w-4 accent-primary" />
+            <span>ตรวจพิกัด GPS สนามเมื่อสมาชิกกดสแกนนิ้วเช็กชื่อเอง (กันกดจากที่บ้าน)</span>
+          </label>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <div>
+              <label className="mb-1 block text-xs text-muted">ละติจูดสนาม</label>
+              <input name="fieldLat" defaultValue={fieldLat} className="min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted">ลองจิจูดสนาม</label>
+              <input name="fieldLng" defaultValue={fieldLng} className="min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted">รัศมี (เมตร)</label>
+              <input name="fieldRadiusM" type="number" defaultValue={fieldRadiusM} className="min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" />
+            </div>
+          </div>
         </div>
 
         <div>
