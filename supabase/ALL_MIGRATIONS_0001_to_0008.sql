@@ -1,10 +1,10 @@
 -- === 0001_init.sql ===
 -- ระบบสมาชิกฟุตบอล คลองเรียน 2 : โครงฐานข้อมูลเริ่มต้น
-do  begin create type user_role as enum ('owner','finance','coach','member'); exception when duplicate_object then null; end ;
-do  begin create type pay_method as enum ('slip','cash','auto'); exception when duplicate_object then null; end ;
-do  begin create type pay_status as enum ('pending','approved','rejected'); exception when duplicate_object then null; end ;
+do $$ begin create type user_role as enum ('owner','finance','coach','member'); exception when duplicate_object then null; end $$;
+do $$ begin create type pay_method as enum ('slip','cash','auto'); exception when duplicate_object then null; end $$;
+do $$ begin create type pay_status as enum ('pending','approved','rejected'); exception when duplicate_object then null; end $$;
 
-create table if not exists  (
+create table if not exists profiles (
   id uuid primary key references auth.users on delete cascade,
   role user_role not null default 'member',
   full_name text not null default '',
@@ -16,7 +16,7 @@ create table if not exists  (
   created_at timestamptz default now()
 );
 
-create table if not exists  (
+create table if not exists packages (
   id serial primary key,
   name text not null,
   price numeric(10,2) not null,
@@ -26,7 +26,7 @@ create table if not exists  (
 insert into packages(name,price,duration_days) values
  ('รายครั้ง',50,1),('รายเดือน',300,30),('รายปี',3000,365),('ครอบครัว/เยาวชน',500,30) on conflict do nothing;
 
-create table if not exists  (
+create table if not exists memberships (
   id serial primary key,
   member_id uuid references profiles on delete cascade,
   package_id int references packages,
@@ -35,7 +35,7 @@ create table if not exists  (
   status text default 'active'
 );
 
-create table if not exists  (
+create table if not exists invoices (
   id serial primary key,
   member_id uuid references profiles on delete cascade,
   package_id int references packages,
@@ -46,7 +46,7 @@ create table if not exists  (
   created_at timestamptz default now()
 );
 
-create table if not exists  (
+create table if not exists payments (
   id serial primary key,
   invoice_id int references invoices on delete cascade,
   method pay_method not null,
@@ -62,20 +62,20 @@ create table if not exists  (
   created_at timestamptz default now()
 );
 
-create table if not exists  ( -- v2 (ปิดสวิตช์)
+create table if not exists bank_incoming ( -- v2 (ปิดสวิตช์)
   id serial primary key, raw_text text, amount numeric(10,2),
   transferred_at timestamptz, sender_name text, matched_payment_id int references payments
 );
 
-create table if not exists  (id serial primary key, name text, type text check (type in ('cash','bank')), balance numeric(12,2) default 0);
+create table if not exists wallets (id serial primary key, name text, type text check (type in ('cash','bank')), balance numeric(12,2) default 0);
 insert into wallets(name,type) values ('เงินสดชมรม','cash'),('บัญชีธนาคาร','bank') on conflict do nothing;
 
-create table if not exists  (id serial primary key, name text, type text check (type in ('income','expense')));
+create table if not exists categories (id serial primary key, name text, type text check (type in ('income','expense')));
 insert into categories(name,type) values
  ('ค่าสมาชิก','income'),('สปอนเซอร์','income'),('ขายเสื้อ','income'),
  ('ค่าสนาม','expense'),('อุปกรณ์','expense'),('ค่าโค้ช','expense'),('ค่าแข่ง','expense'),('น้ำ/อาหาร','expense') on conflict do nothing;
 
-create table if not exists  (
+create table if not exists transactions (
   id serial primary key,
   wallet_id int references wallets,
   type text check (type in ('income','expense','transfer')),
@@ -85,8 +85,8 @@ create table if not exists  (
   created_by uuid references profiles, created_at timestamptz default now()
 );
 
-create table if not exists  (id bigserial primary key, actor_id uuid, action text, entity text, entity_id text, before jsonb, after jsonb, at timestamptz default now());
-create table if not exists  (key text primary key, value jsonb);
+create table if not exists audit_logs (id bigserial primary key, actor_id uuid, action text, entity text, entity_id text, before jsonb, after jsonb, at timestamptz default now());
+create table if not exists settings (key text primary key, value jsonb);
 insert into settings values ('promptpay_id','"0000000000"'),('auto_match_enabled','false') on conflict (key) do nothing;
 
 -- อัปเดตยอดกระเป๋าเงินผ่าน trigger เท่านั้น
@@ -96,14 +96,14 @@ begin
   where id = new.wallet_id;
   return new;
 end $$;
-drop trigger if exists  on ;
-create trigger    on  for each row execute function apply_tx();
+drop trigger if exists trg_apply_tx on transactions;
+create trigger trg_apply_tx after insert on transactions for each row execute function apply_tx();
 
 -- สร้าง profile อัตโนมัติเมื่อสมัคร
 create or replace function handle_new_user() returns trigger language plpgsql security definer as $$
 begin insert into profiles(id, full_name, phone) values (new.id, coalesce(new.raw_user_meta_data->>'full_name',''), new.phone); return new; end $$;
-drop trigger if exists  on ;
-create trigger    on  for each row execute function handle_new_user();
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function handle_new_user();
 
 -- RLS
 create or replace function is_staff() returns boolean language sql stable security definer as $$
@@ -121,52 +121,52 @@ alter table audit_logs enable row level security;
 alter table settings enable row level security;
 alter table bank_incoming enable row level security;
 
-drop policy if exists  on ;
-create policy  on  for select using (id=auth.uid() or is_staff());
-drop policy if exists  on ;
-create policy  on  for update using (id=auth.uid() or is_staff());
-drop policy if exists  on ;
-create policy  on  for select using (true);
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for select using (member_id=auth.uid() or is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for select using (member_id=auth.uid() or is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for select using (is_staff() or exists(select 1 from invoices i where i.id=invoice_id and i.member_id=auth.uid()));
-drop policy if exists  on ;
-create policy  on  for insert with check (method='slip' and status='pending' and exists(select 1 from invoices i where i.id=invoice_id and i.member_id=auth.uid()));
-drop policy if exists  on ;
-create policy  on  for update using (is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for select using (is_staff());
-drop policy if exists  on ;
-create policy  on  for select using (true);
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
+drop policy if exists own_profile on profiles;
+create policy own_profile on profiles for select using (id=auth.uid() or is_staff());
+drop policy if exists upd_profile on profiles;
+create policy upd_profile on profiles for update using (id=auth.uid() or is_staff());
+drop policy if exists pkg_read on packages;
+create policy pkg_read on packages for select using (true);
+drop policy if exists pkg_staff on packages;
+create policy pkg_staff on packages for all using (is_staff());
+drop policy if exists mem_read on memberships;
+create policy mem_read on memberships for select using (member_id=auth.uid() or is_staff());
+drop policy if exists mem_staff on memberships;
+create policy mem_staff on memberships for all using (is_staff());
+drop policy if exists inv_read on invoices;
+create policy inv_read on invoices for select using (member_id=auth.uid() or is_staff());
+drop policy if exists inv_staff on invoices;
+create policy inv_staff on invoices for all using (is_staff());
+drop policy if exists pay_read on payments;
+create policy pay_read on payments for select using (is_staff() or exists(select 1 from invoices i where i.id=invoice_id and i.member_id=auth.uid()));
+drop policy if exists pay_insert on payments;
+create policy pay_insert on payments for insert with check (method='slip' and status='pending' and exists(select 1 from invoices i where i.id=invoice_id and i.member_id=auth.uid()));
+drop policy if exists pay_staff on payments;
+create policy pay_staff on payments for update using (is_staff());
+drop policy if exists fin_w on wallets;
+create policy fin_w on wallets for all using (is_staff());
+drop policy if exists fin_t on transactions;
+create policy fin_t on transactions for all using (is_staff());
+drop policy if exists fin_c on categories;
+create policy fin_c on categories for all using (is_staff());
+drop policy if exists fin_a on audit_logs;
+create policy fin_a on audit_logs for select using (is_staff());
+drop policy if exists set_read on settings;
+create policy set_read on settings for select using (true);
+drop policy if exists set_staff on settings;
+create policy set_staff on settings for all using (is_staff());
+drop policy if exists bank_staff on bank_incoming;
+create policy bank_staff on bank_incoming for all using (is_staff());
 
 
 -- === 0002_payments.sql ===
 -- เฟส 2: ที่เก็บสลิป + ฟังก์ชันยืนยัน/ปฏิเสธ/รับเงินสด (ทำงานแบบ atomic)
 insert into storage.buckets (id, name, public) values ('slips','slips', false) on conflict do nothing;
-drop policy if exists  on ;
-create policy  on  for insert to authenticated
+drop policy if exists slip_upload on storage.objects;
+create policy slip_upload on storage.objects for insert to authenticated
   with check (bucket_id='slips' and (storage.foldername(name))[1] = auth.uid()::text);
-drop policy if exists  on ;
-create policy  on  for select to authenticated
+drop policy if exists slip_read on storage.objects;
+create policy slip_read on storage.objects for select to authenticated
   using (bucket_id='slips' and ((storage.foldername(name))[1] = auth.uid()::text or is_staff()));
 
 create or replace function approve_payment(p_id int) returns void language plpgsql security definer as $$
@@ -234,8 +234,8 @@ begin
 end $$;
 
 drop trigger if exists trg_prevent_role_escalation on profiles;
-drop trigger if exists  on ;
-create trigger    on 
+drop trigger if exists trg_prevent_role_escalation on profiles;
+create trigger trg_prevent_role_escalation before update on profiles
   for each row execute function prevent_role_escalation();
 
 -- ป้องกันการอนุมัติซ้ำซ้อนบน invoice เดียวกัน
@@ -267,12 +267,12 @@ create index if not exists idx_pdpa_consents_user_version
 
 alter table pdpa_consents enable row level security;
 
-drop policy if exists  on ;
-create policy  on 
+drop policy if exists pdpa_own_read on pdpa_consents;
+create policy pdpa_own_read on pdpa_consents
   for select using (user_id = auth.uid() or is_staff());
 
-drop policy if exists  on ;
-create policy  on 
+drop policy if exists pdpa_own_insert on pdpa_consents;
+create policy pdpa_own_insert on pdpa_consents
   for insert with check (user_id = auth.uid());
 
 
@@ -337,8 +337,8 @@ begin
 end $$;
 
 drop trigger if exists trg_revert_tx_on_void on transactions;
-drop trigger if exists  on ;
-create trigger    on 
+drop trigger if exists trg_revert_tx_on_void on transactions;
+create trigger trg_revert_tx_on_void after update of status on transactions
   for each row execute function revert_tx_on_void();
 
 -- ปรับปรุง invoices รองรับ monthly cron และ overdue
@@ -388,29 +388,29 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('receipts', 'receipts', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 on conflict (id) do nothing;
 
-drop policy if exists  on ;
-create policy  on  for insert to authenticated
+drop policy if exists receipts_staff_insert on storage.objects;
+create policy receipts_staff_insert on storage.objects for insert to authenticated
   with check (bucket_id = 'receipts' and is_staff());
-drop policy if exists  on ;
-create policy  on  for select to authenticated
+drop policy if exists receipts_staff_select on storage.objects;
+create policy receipts_staff_select on storage.objects for select to authenticated
   using (bucket_id = 'receipts' and is_staff());
 
 -- RLS สำหรับตารางการเงินใหม่
 alter table payables enable row level security;
 alter table cash_closes enable row level security;
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_staff());
+drop policy if exists fin_payables on payables;
+create policy fin_payables on payables for all using (is_staff());
+drop policy if exists fin_cash_closes on cash_closes;
+create policy fin_cash_closes on cash_closes for all using (is_staff());
 
 -- ห้ามลบ transactions โดยตรง (ใช้ void_transaction เท่านั้น)
 drop policy if exists fin_t on transactions;
-drop policy if exists  on ;
-create policy  on  for select using (is_staff());
-drop policy if exists  on ;
-create policy  on  for insert with check (is_staff());
-drop policy if exists  on ;
-create policy  on  for update using (is_staff());
+drop policy if exists fin_t_select on transactions;
+create policy fin_t_select on transactions for select using (is_staff());
+drop policy if exists fin_t_insert on transactions;
+create policy fin_t_insert on transactions for insert with check (is_staff());
+drop policy if exists fin_t_update on transactions;
+create policy fin_t_update on transactions for update using (is_staff());
 
 -- RPC Functions (Atomic + Audit Log)
 create or replace function transfer_wallet(
@@ -525,10 +525,10 @@ create table if not exists line_link_codes (
 );
 
 alter table line_link_codes enable row level security;
-drop policy if exists  on ;
-create policy  on  for select using (member_id = auth.uid());
-drop policy if exists  on ;
-create policy  on  for insert with check (member_id = auth.uid());
+drop policy if exists line_link_own_select on line_link_codes;
+create policy line_link_own_select on line_link_codes for select using (member_id = auth.uid());
+drop policy if exists line_link_own_insert on line_link_codes;
+create policy line_link_own_insert on line_link_codes for insert with check (member_id = auth.uid());
 
 create table if not exists line_notifications (
   id bigserial primary key,
@@ -542,8 +542,8 @@ create table if not exists line_notifications (
 );
 
 alter table line_notifications enable row level security;
-drop policy if exists  on ;
-create policy  on  for select using (is_staff());
+drop policy if exists line_notif_staff on line_notifications;
+create policy line_notif_staff on line_notifications for select using (is_staff());
 
 alter table bank_incoming
   add column if not exists bank_code text,
@@ -697,28 +697,28 @@ $$;
 
 -- อัปเดต RLS รองรับผู้ปกครองและโค้ช
 drop policy if exists own_profile on profiles;
-drop policy if exists  on ;
-create policy  on  for select
+drop policy if exists own_profile on profiles;
+create policy own_profile on profiles for select
   using (id = auth.uid() or is_parent_of(id) or is_club_staff());
 
 drop policy if exists upd_profile on profiles;
-drop policy if exists  on ;
-create policy  on  for update
+drop policy if exists upd_profile on profiles;
+create policy upd_profile on profiles for update
   using (id = auth.uid() or is_parent_of(id) or is_staff());
 
 drop policy if exists mem_read on memberships;
-drop policy if exists  on ;
-create policy  on  for select
+drop policy if exists mem_read on memberships;
+create policy mem_read on memberships for select
   using (member_id = auth.uid() or is_parent_of(member_id) or is_club_staff());
 
 drop policy if exists inv_read on invoices;
-drop policy if exists  on ;
-create policy  on  for select
+drop policy if exists inv_read on invoices;
+create policy inv_read on invoices for select
   using (member_id = auth.uid() or is_parent_of(member_id) or is_staff());
 
 drop policy if exists pay_read on payments;
-drop policy if exists  on ;
-create policy  on  for select
+drop policy if exists pay_read on payments;
+create policy pay_read on payments for select
   using (
     is_staff() or exists(
       select 1 from invoices i where i.id = invoice_id and (i.member_id = auth.uid() or is_parent_of(i.member_id))
@@ -726,8 +726,8 @@ create policy  on  for select
   );
 
 drop policy if exists pay_insert on payments;
-drop policy if exists  on ;
-create policy  on  for insert
+drop policy if exists pay_insert on payments;
+create policy pay_insert on payments for insert
   with check (
     method = 'slip' and status = 'pending' and exists(
       select 1 from invoices i where i.id = invoice_id and (i.member_id = auth.uid() or is_parent_of(i.member_id))
@@ -741,23 +741,23 @@ alter table events enable row level security;
 alter table attendance enable row level security;
 alter table announcements enable row level security;
 
-drop policy if exists  on ;
-create policy  on  for all using (user_id = auth.uid());
-drop policy if exists  on ;
-create policy  on  for all using (user_id = auth.uid());
-drop policy if exists  on ;
-create policy  on  for select to authenticated using (true);
-drop policy if exists  on ;
-create policy  on  for all using (is_club_staff());
-drop policy if exists  on ;
-create policy  on  for select
+drop policy if exists wa_cred_own on webauthn_credentials;
+create policy wa_cred_own on webauthn_credentials for all using (user_id = auth.uid());
+drop policy if exists push_own on push_subscriptions;
+create policy push_own on push_subscriptions for all using (user_id = auth.uid());
+drop policy if exists events_read on events;
+create policy events_read on events for select to authenticated using (true);
+drop policy if exists events_staff on events;
+create policy events_staff on events for all using (is_club_staff());
+drop policy if exists att_read on attendance;
+create policy att_read on attendance for select
   using (member_id = auth.uid() or is_parent_of(member_id) or is_club_staff());
-drop policy if exists  on ;
-create policy  on  for all using (is_club_staff());
-drop policy if exists  on ;
-create policy  on  for select to authenticated using (true);
-drop policy if exists  on ;
-create policy  on  for all using (is_club_staff());
+drop policy if exists att_staff on attendance;
+create policy att_staff on attendance for all using (is_club_staff());
+drop policy if exists ann_read on announcements;
+create policy ann_read on announcements for select to authenticated using (true);
+drop policy if exists ann_staff on announcements;
+create policy ann_staff on announcements for all using (is_club_staff());
 
 
 -- === 0008_member_management.sql ===
