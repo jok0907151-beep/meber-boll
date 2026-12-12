@@ -3,7 +3,7 @@ import { calculateAge, suggestAgeGroup } from "./age";
 
 describe("calculateAge & suggestAgeGroup", () => {
   const ref = new Date("2026-12-12T00:00:00Z");
-  const groups = ["U8", "U10", "U12", "U14", "U16", "U18", "Open", "Veteran"];
+  const groups = ["ต่ำกว่า 20", "ต่ำกว่า 30", "35", "40", "45", "50", "55", "60", "65", "มากกว่า 65"];
 
   it("calculates exact age considering month and day", () => {
     expect(calculateAge("2015-12-10", ref)).toBe(11);
@@ -12,9 +12,9 @@ describe("calculateAge & suggestAgeGroup", () => {
   });
 
   it("suggests matching age group from birth age", () => {
-    expect(suggestAgeGroup(9, groups)).toBe("U10");
-    expect(suggestAgeGroup(11, groups)).toBe("U12");
-    expect(suggestAgeGroup(24, groups)).toBe("Open");
-    expect(suggestAgeGroup(38, groups)).toBe("Veteran");
+    expect(suggestAgeGroup(18, groups)).toBe("ต่ำกว่า 20");
+    expect(suggestAgeGroup(26, groups)).toBe("ต่ำกว่า 30");
+    expect(suggestAgeGroup(42, groups)).toBe("40");
+    expect(suggestAgeGroup(68, groups)).toBe("มากกว่า 65");
   });
 });

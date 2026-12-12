@@ -13,15 +13,14 @@ export function calculateAge(birthDate: string | null | undefined, refDate = new
 
 export function suggestAgeGroup(age: number | null, availableGroups: string[]): string {
   if (age === null) return "";
-  const uGroups = availableGroups
-    .map((g) => ({ raw: g, num: /^U(\d+)$/i.exec(g)?.[1] ? Number(/^U(\d+)$/i.exec(g)![1]) : null }))
-    .filter((x) => x.num !== null)
-    .sort((a, b) => a.num! - b.num!);
+  if (age < 20 && availableGroups.includes("ต่ำกว่า 20")) return "ต่ำกว่า 20";
+  if (age < 30 && availableGroups.includes("ต่ำกว่า 30")) return "ต่ำกว่า 30";
+  if (age > 65 && availableGroups.includes("มากกว่า 65")) return "มากกว่า 65";
 
-  for (const g of uGroups) {
-    if (age < g.num!) return g.raw;
+  const brackets = [65, 60, 55, 50, 45, 40, 35];
+  for (const b of brackets) {
+    if (age >= b && availableGroups.includes(String(b))) return String(b);
   }
-  if (age >= 35 && availableGroups.includes("Veteran")) return "Veteran";
-  if (availableGroups.includes("Open")) return "Open";
-  return availableGroups[availableGroups.length - 1] ?? "";
+  if (availableGroups.includes("35") && age >= 30) return "35";
+  return availableGroups[0] ?? "";
 }

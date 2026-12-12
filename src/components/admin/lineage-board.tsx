@@ -17,7 +17,7 @@ export type LineageMember = {
   is_active: boolean;
 };
 
-const AGE_TIER_ORDER = ["Veteran", "Open", "U18", "U16", "U14", "U12", "U10", "U8", "ไม่ระบุรุ่น"];
+const AGE_TIER_ORDER = ["มากกว่า 65", "65", "60", "55", "50", "45", "40", "35", "ต่ำกว่า 30", "ต่ำกว่า 20", "ไม่ระบุรุ่น"];
 
 function tierRank(group: string | null) {
   if (!group) return AGE_TIER_ORDER.length - 1;
