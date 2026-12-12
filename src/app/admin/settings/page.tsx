@@ -19,6 +19,9 @@ export default async function SettingsPage() {
   const sources = Array.isArray(map.get("line_bank_feed_sources"))
     ? (map.get("line_bank_feed_sources") as string[]).join(", ")
     : "";
+  const ageGroups = Array.isArray(map.get("age_groups"))
+    ? (map.get("age_groups") as string[]).join(", ")
+    : "U8, U10, U12, U14, U16, U18, Open, Veteran";
 
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-6">
@@ -66,6 +69,16 @@ export default async function SettingsPage() {
             name="bankFeedSources"
             defaultValue={sources}
             placeholder="เช่น C1234abcd..., U9876efgh..."
+            className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-bold text-ink">รุ่นอายุในชมรม (คั่นด้วยจุลภาค)</label>
+          <input
+            name="ageGroups"
+            defaultValue={ageGroups}
+            placeholder="U8, U10, U12, U14, U16, U18, Open, Veteran"
             className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"
           />
         </div>

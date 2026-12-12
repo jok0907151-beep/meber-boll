@@ -17,11 +17,16 @@ export async function saveSettings(formData: FormData) {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  const ageGroups = String(formData.get("ageGroups") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   await Promise.all([
     sb.from("settings").upsert({ key: "promptpay_id", value: promptpayId }),
     sb.from("settings").upsert({ key: "auto_match_enabled", value: autoMatch }),
     sb.from("settings").upsert({ key: "line_bank_feed_sources", value: rawSources }),
+    ...(ageGroups.length > 0 ? [sb.from("settings").upsert({ key: "age_groups", value: ageGroups })] : []),
   ]);
 
   await sb.from("audit_logs").insert({
@@ -29,7 +34,7 @@ export async function saveSettings(formData: FormData) {
     action: "update_settings",
     entity: "settings",
     entity_id: "global",
-    after: { promptpayId, autoMatch, bankFeedSources: rawSources },
+    after: { promptpayId, autoMatch, bankFeedSources: rawSources, ageGroups },
   });
 
   revalidatePath("/admin/settings");
