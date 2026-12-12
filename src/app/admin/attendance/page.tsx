@@ -16,10 +16,10 @@ export default async function AdminAttendancePage() {
 
   const now = new Date();
   const todayKey = now.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
-  const start = new Date(now.getTime() - 29 * 86400000);
+  const start = new Date(now.getTime() - 369 * 86400000);
 
-  const days = Array.from({ length: 30 }, (_, idx) => {
-    const d = new Date(now.getTime() - (29 - idx) * 86400000);
+  const days = Array.from({ length: 370 }, (_, idx) => {
+    const d = new Date(now.getTime() - (369 - idx) * 86400000);
     return {
       dateKey: d.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }),
       label: d.toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" }),
@@ -56,7 +56,7 @@ export default async function AdminAttendancePage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">
-      <h1 className="mb-4 text-2xl font-bold">สรุปมาสนามรายวัน & ปฏิทินย้อนหลัง 30 วัน</h1>
+      <h1 className="mb-4 text-2xl font-bold">สรุปมาสนามรายวัน & ปฏิทินย้อนหลัง 30–370 วัน</h1>
       <AttendanceCalendar days={days} entries={entries} todayKey={todayKey} />
     </main>
   );

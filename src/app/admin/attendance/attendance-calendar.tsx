@@ -23,6 +23,9 @@ export function AttendanceCalendar({
   todayKey: string;
 }) {
   const [selectedDay, setSelectedDay] = useState(todayKey);
+  const [rangeDays, setRangeDays] = useState<30 | 370>(30);
+
+  const visibleDays = rangeDays === 30 ? days.slice(-30) : days;
 
   const byDay = new Map<string, AttendanceEntry[]>();
   for (const e of entries) {
@@ -42,7 +45,7 @@ export function AttendanceCalendar({
           <p className="text-2xl font-bold text-primary">{todayCount} คน</p>
         </div>
         <div className="rounded-2xl bg-white p-4 shadow-sm">
-          <p className="text-xs text-muted">รวมเช็กชื่อ 30 วัน</p>
+          <p className="text-xs text-muted">รวมเช็กชื่อ 370 วัน</p>
           <p className="text-2xl font-bold text-secondary">{entries.length} ครั้ง</p>
         </div>
         <div className="col-span-2 rounded-2xl bg-white p-4 shadow-sm sm:col-span-1">
@@ -52,9 +55,33 @@ export function AttendanceCalendar({
       </div>
 
       <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="mb-3 text-sm font-bold">ปฏิทินย้อนหลัง 30 วัน (คลิกวันที่เพื่อดูรายชื่อ)</h2>
-        <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-10">
-          {days.map((d) => {
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold">ปฏิทินย้อนหลัง {rangeDays} วัน (คลิกวันที่เพื่อดูรายชื่อ)</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              value={selectedDay}
+              onChange={(e) => e.target.value && setSelectedDay(e.target.value)}
+              className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setRangeDays(30)}
+              className={`rounded-xl px-3 py-1 text-xs font-bold ${rangeDays === 30 ? "bg-primary text-white" : "bg-slate-100 text-slate-700"}`}
+            >
+              30 วัน
+            </button>
+            <button
+              type="button"
+              onClick={() => setRangeDays(370)}
+              className={`rounded-xl px-3 py-1 text-xs font-bold ${rangeDays === 370 ? "bg-primary text-white" : "bg-slate-100 text-slate-700"}`}
+            >
+              370 วัน
+            </button>
+          </div>
+        </div>
+        <div className="grid max-h-96 grid-cols-5 gap-2 overflow-y-auto sm:grid-cols-6 md:grid-cols-10">
+          {visibleDays.map((d) => {
             const count = (byDay.get(d.dateKey) ?? []).length;
             const active = selectedDay === d.dateKey;
             return (
