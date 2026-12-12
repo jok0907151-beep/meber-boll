@@ -17,7 +17,7 @@ export default async function SelfCheckinPage({ searchParams }: { searchParams: 
     sb.from("settings").select("value").eq("key", "self_checkin_enabled").maybeSingle(),
     eventId ? sb.from("events").select("id, title, start_at, location").eq("id", eventId).maybeSingle() : Promise.resolve({ data: null }),
     sb.from("profiles").select("full_name, age_group").eq("id", activeId).single(),
-    sb.from("memberships").select("end_date").eq("member_id", activeId).order("end_date", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("memberships").select("end_date").eq("member_id", activeId).eq("status", "active").order("end_date", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const enabled = flag?.value !== false && flag?.value !== "false";

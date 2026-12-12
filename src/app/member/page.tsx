@@ -17,8 +17,8 @@ export default async function MemberHome() {
   const { data: { user } } = await sb.auth.getUser();
   const activeId = await getActiveMemberId(user!.id);
   const [{ data: profile }, { data: ms }, { data: bills }, { data: dynFlag }, { data: pendingAtt }] = await Promise.all([
-    sb.from("profiles").select("full_name, age_group, line_user_id").eq("id", activeId).single(),
-    sb.from("memberships").select("end_date, packages(name)").eq("member_id", activeId).order("end_date", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("profiles").select("full_name, age_group, line_user_id, is_active").eq("id", activeId).single(),
+    sb.from("memberships").select("end_date, status, packages(name)").eq("member_id", activeId).eq("status", "active").order("end_date", { ascending: false }).limit(1).maybeSingle(),
     sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", activeId).in("status", ["unpaid", "overdue"]),
     sb.from("settings").select("value").eq("key", "dynamic_qr_enabled").maybeSingle(),
     sb.from("attendance").select("id, checked_at, events(title)").eq("member_id", activeId).eq("status", "pending_confirm").order("checked_at", { ascending: false }),
@@ -32,7 +32,7 @@ export default async function MemberHome() {
   }));
   const end = ms?.end_date ? new Date(ms.end_date) : null;
   const daysLeft = ms?.end_date ? calcDaysLeft(ms.end_date) : null;
-  const active = daysLeft !== null && daysLeft >= 0;
+  const active = profile?.is_active !== false && daysLeft !== null && daysLeft >= 0;
 
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-5 py-6">

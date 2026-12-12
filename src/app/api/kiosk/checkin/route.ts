@@ -31,6 +31,7 @@ export async function POST(req: Request) {
       .from("memberships")
       .select("end_date")
       .eq("member_id", member_id)
+      .eq("status", "active")
       .order("end_date", { ascending: false })
       .limit(1)
       .maybeSingle(),

@@ -57,11 +57,19 @@ export default async function SchedulePage() {
                     </span>
                   )}
                 </div>
-                {att && (
+                {att === "present" || att === "late" ? (
                   <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">
                     เช็กชื่อแล้ว ✓
                   </span>
-                )}
+                ) : att === "pending_confirm" ? (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                    รอยืนยัน ⏳
+                  </span>
+                ) : att === "rejected" ? (
+                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-danger">
+                    ปฏิเสธแล้ว
+                  </span>
+                ) : null}
               </div>
               <h2 className="mt-2 font-bold text-ink">{ev.title}</h2>
               <p className="mt-1 text-xs text-muted">

@@ -37,11 +37,12 @@ export async function POST(req: Request) {
   }
 
   const [{ data: member }, { data: ms }, { data: confirmFlag }, { data: ev }] = await Promise.all([
-    admin.from("profiles").select("id, full_name, age_group").eq("id", resolvedMemberId).maybeSingle(),
+    admin.from("profiles").select("id, full_name, age_group, is_active").eq("id", resolvedMemberId).maybeSingle(),
     admin
       .from("memberships")
       .select("end_date")
       .eq("member_id", resolvedMemberId)
+      .eq("status", "active")
       .order("end_date", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -50,6 +51,9 @@ export async function POST(req: Request) {
   ]);
 
   if (!member) return NextResponse.json({ error: "ไม่พบสมาชิกจาก QR นี้" }, { status: 404 });
+  if (member.is_active === false) {
+    return NextResponse.json({ error: `บัญชีของ ${member.full_name} ถูกปิดใช้งานอยู่` }, { status: 403 });
+  }
 
   const needConfirm = mode === "manual" && confirmFlag?.value !== false && confirmFlag?.value !== "false";
   const attStatus = needConfirm ? "pending_confirm" : "present";
