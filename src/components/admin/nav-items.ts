@@ -13,6 +13,7 @@ import {
   History,
   Settings,
   GitFork,
+  Tablet,
 } from "lucide-react";
 
 export type ClubRole = "owner" | "finance" | "coach" | "member";
@@ -20,24 +21,26 @@ export type ClubRole = "owner" | "finance" | "coach" | "member";
 export type AdminNavItem = {
   href: string;
   label: string;
+  group: "ภาพรวม" | "สมาชิก & สายรหัส" | "การเงิน & รายงาน" | "สนาม & LINE" | "ระบบ";
   icon: typeof LayoutDashboard;
   roles: ("owner" | "finance" | "coach")[];
   exact?: boolean;
 };
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
-  { href: "/admin", label: "ตรวจสลิป & ภาพรวม", icon: LayoutDashboard, roles: ["owner", "finance"], exact: true },
-  { href: "/admin/members", label: "สมาชิก", icon: Users, roles: ["owner", "finance", "coach"] },
-  { href: "/admin/lineage", label: "สายรหัส & ผังอายุ", icon: GitFork, roles: ["owner", "finance", "coach"] },
-  { href: "/admin/packages", label: "แพ็กเกจ", icon: Package, roles: ["owner", "finance"] },
-  { href: "/admin/finance", label: "การเงิน & กระเป๋า", icon: Wallet, roles: ["owner", "finance"], exact: true },
-  { href: "/admin/finance/invoices", label: "บิล & ค้างชำระ", icon: FileText, roles: ["owner", "finance"] },
-  { href: "/admin/finance/reports", label: "รายงาน & Export", icon: BarChart3, roles: ["owner", "finance"] },
-  { href: "/admin/events", label: "ตารางซ้อม & กิจกรรม", icon: CalendarDays, roles: ["owner", "coach"] },
-  { href: "/coach/scan", label: "สแกนเช็กชื่อ", icon: QrCode, roles: ["owner", "coach"] },
-  { href: "/admin/announcements", label: "ประกาศ", icon: Megaphone, roles: ["owner", "coach"] },
-  { href: "/admin/line", label: "LINE OA & Broadcast", icon: MessageCircle, roles: ["owner", "finance"] },
-  { href: "/admin/bank-incoming", label: "ยอดเงินเข้า (v2)", icon: ArrowDownToLine, roles: ["owner", "finance"] },
-  { href: "/admin/audit-logs", label: "Audit Log", icon: History, roles: ["owner", "finance"] },
-  { href: "/admin/settings", label: "ตั้งค่า", icon: Settings, roles: ["owner"] },
+  { href: "/admin", label: "ตรวจสลิป & ภาพรวม", group: "ภาพรวม", icon: LayoutDashboard, roles: ["owner", "finance"], exact: true },
+  { href: "/admin/members", label: "รายชื่อสมาชิก", group: "สมาชิก & สายรหัส", icon: Users, roles: ["owner", "finance", "coach"] },
+  { href: "/admin/lineage", label: "สายรหัส & ผังอายุ", group: "สมาชิก & สายรหัส", icon: GitFork, roles: ["owner", "finance", "coach"] },
+  { href: "/admin/packages", label: "แพ็กเกจสมาชิก", group: "สมาชิก & สายรหัส", icon: Package, roles: ["owner", "finance"] },
+  { href: "/admin/finance", label: "กระเป๋าเงิน & โอน", group: "การเงิน & รายงาน", icon: Wallet, roles: ["owner", "finance"], exact: true },
+  { href: "/admin/finance/invoices", label: "บิล & ค้างชำระ", group: "การเงิน & รายงาน", icon: FileText, roles: ["owner", "finance"] },
+  { href: "/admin/finance/reports", label: "รายงาน & Export", group: "การเงิน & รายงาน", icon: BarChart3, roles: ["owner", "finance"] },
+  { href: "/coach/scan", label: "สแกน QR เช็กชื่อ", group: "สนาม & LINE", icon: QrCode, roles: ["owner", "coach"] },
+  { href: "/kiosk", label: "แท็บเล็ตสนาม (Kiosk)", group: "สนาม & LINE", icon: Tablet, roles: ["owner", "coach"] },
+  { href: "/admin/events", label: "ตารางซ้อม & แข่งขัน", group: "สนาม & LINE", icon: CalendarDays, roles: ["owner", "coach"] },
+  { href: "/admin/announcements", label: "ประกาศชมรม", group: "สนาม & LINE", icon: Megaphone, roles: ["owner", "coach"] },
+  { href: "/admin/line", label: "LINE OA & Broadcast", group: "สนาม & LINE", icon: MessageCircle, roles: ["owner", "finance"] },
+  { href: "/admin/bank-incoming", label: "ยอดเงินเข้า (v2)", group: "ระบบ", icon: ArrowDownToLine, roles: ["owner", "finance"] },
+  { href: "/admin/audit-logs", label: "Audit Log", group: "ระบบ", icon: History, roles: ["owner", "finance"] },
+  { href: "/admin/settings", label: "ตั้งค่าระบบ", group: "ระบบ", icon: Settings, roles: ["owner"] },
 ];

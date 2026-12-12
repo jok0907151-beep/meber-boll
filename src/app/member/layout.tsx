@@ -30,7 +30,7 @@ async function MemberShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-surface pb-24">
       <MemberHeader isStaff={isStaff} />
-      <div className="mx-auto w-full max-w-md">
+      <div className="mx-auto w-full max-w-2xl">
         <ParentSwitcher options={switcherOptions} activeId={activeId} />
         <InstallPrompt />
         {children}

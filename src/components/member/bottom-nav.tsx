@@ -15,7 +15,7 @@ export function BottomNav() {
   const pathname = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid max-w-md grid-cols-4">
+      <div className="mx-auto grid max-w-2xl grid-cols-4 px-2 py-1">
         {items.map((item) => {
           const active = item.exact
             ? pathname === item.href
@@ -26,8 +26,8 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium transition",
-                active ? "font-bold text-primary" : "text-muted hover:text-ink"
+                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium transition",
+                active ? "bg-accent-green/70 font-bold text-primary-dark" : "text-muted hover:text-ink"
               )}
             >
               <Icon className="h-5 w-5" />
