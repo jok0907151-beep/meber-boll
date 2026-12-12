@@ -14,7 +14,7 @@ export default async function MemberHome() {
   const [{ data: profile }, { data: ms }, { data: bills }] = await Promise.all([
     sb.from("profiles").select("full_name, age_group").eq("id", user!.id).single(),
     sb.from("memberships").select("end_date, packages(name)").eq("member_id", user!.id).order("end_date", { ascending: false }).limit(1).maybeSingle(),
-    sb.from("invoices").select("id, unique_amount, due_date").eq("member_id", user!.id).eq("status", "unpaid"),
+    sb.from("invoices").select("id, unique_amount, due_date, status").eq("member_id", user!.id).in("status", ["unpaid", "overdue"]),
   ]);
   const end = ms?.end_date ? new Date(ms.end_date) : null;
   const daysLeft = ms?.end_date ? calcDaysLeft(ms.end_date) : null;
@@ -50,7 +50,12 @@ export default async function MemberHome() {
       {bills?.length ? bills.map((b) => (
         <Link key={b.id} href={`/member/pay/${b.id}`} className="mb-2 flex items-center justify-between rounded-2xl border border-amber-200 bg-white p-4">
           <div>
-            <p className="font-bold">฿{Number(b.unique_amount).toFixed(2)}</p>
+            <div className="flex items-center gap-2">
+              <p className="font-bold">฿{Number(b.unique_amount).toFixed(2)}</p>
+              {b.status === "overdue" && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-danger">เลยกำหนดชำระ</span>
+              )}
+            </div>
             <p className="text-sm text-muted">ครบกำหนด {b.due_date ?? "-"}</p>
           </div>
           <span className="rounded-xl bg-primary px-4 py-2 font-bold text-white">จ่ายเลย</span>

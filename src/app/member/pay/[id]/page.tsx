@@ -23,6 +23,8 @@ export default async function PayPage({ params }: PageProps<"/member/pay/[id]">)
       <p className="mb-4 text-muted">{(inv.packages as { name?: string } | null)?.name}</p>
       {inv.status === "paid" ? (
         <p className="rounded-2xl bg-accent-green p-4 font-bold text-primary-dark">บิลนี้ชำระแล้ว ✅</p>
+      ) : inv.status === "void" ? (
+        <p className="rounded-2xl bg-slate-100 p-4 font-bold text-muted">บิลนี้ถูกยกเลิกแล้ว</p>
       ) : pending ? (
         <p className="rounded-2xl bg-amber-50 p-4 font-bold text-amber-700">ส่งสลิปแล้ว รอแอดมินตรวจสอบ ⏳</p>
       ) : (
