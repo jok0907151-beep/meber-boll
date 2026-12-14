@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Shield } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { PasskeyLoginButton } from "@/components/auth/passkey-login-button";
 
@@ -35,13 +36,15 @@ export default function LoginPage() {
     router.refresh();
   }
 
-  const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-accent-green";
+  const input = "min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-accent-green";
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 py-10">
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl bg-primary text-3xl">⚽</div>
-        <h1 className="text-2xl font-bold">คลองเรียน เอฟซี</h1>
-        <p className="text-muted">ระบบสมาชิกฟุตบอล คลองเรียน 2</p>
+        <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl bg-primary text-white shadow-md shadow-primary/20">
+          <Shield className="h-8 w-8 stroke-[2.2]" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">คลองเรียน เอฟซี</h1>
+        <p className="mt-1 text-sm text-muted">ระบบสมาชิกฟุตบอล คลองเรียน 2</p>
       </div>
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
         {mode === "signup" && <input className={input} placeholder="ชื่อ-นามสกุล" value={name} onChange={(e) => setName(e.target.value)} required />}

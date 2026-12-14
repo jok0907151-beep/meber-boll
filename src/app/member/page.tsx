@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarCheck2, Vote as VoteIcon } from "lucide-react";
 import { createClient, getCachedUser } from "@/lib/supabase/server";
 import { getActiveMemberId } from "@/lib/auth/active-member";
 import { FingerprintCheckinButton } from "@/components/member/fingerprint-checkin-button";
@@ -91,12 +92,14 @@ export default async function MemberHome() {
       )) : <p className="rounded-2xl bg-accent-green p-4 text-primary-dark">ไม่มีบิลค้าง 🎉</p>}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
-        <Link href="/member/activities" className="rounded-2xl bg-white p-4 text-center shadow-sm hover:border-primary">
-          <p className="text-sm font-bold">⚽ กิจกรรมชมรม</p>
-          <p className="text-xs text-muted">ยอมรับ / ปฏิเสธ</p>
+        <Link href="/member/activities" className="flex flex-col items-center gap-1.5 rounded-2xl bg-white p-4 text-center shadow-sm transition hover:bg-emerald-50/40">
+          <CalendarCheck2 className="h-5 w-5 text-primary" />
+          <p className="text-sm font-bold text-ink">กิจกรรมชมรม</p>
+          <p className="text-xs text-muted">ยอมรับ / ปฏิเสธ / เสื้อ</p>
         </Link>
-        <Link href="/member/votes" className="rounded-2xl bg-white p-4 text-center shadow-sm hover:border-primary">
-          <p className="text-sm font-bold">🗳️ โหวตชมรม</p>
+        <Link href="/member/votes" className="flex flex-col items-center gap-1.5 rounded-2xl bg-white p-4 text-center shadow-sm transition hover:bg-blue-50/40">
+          <VoteIcon className="h-5 w-5 text-secondary" />
+          <p className="text-sm font-bold text-ink">โหวตชมรม</p>
           <p className="text-xs text-muted">ประธาน / ประชุม</p>
         </Link>
       </div>

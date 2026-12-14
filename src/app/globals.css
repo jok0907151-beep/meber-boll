@@ -18,4 +18,41 @@
 body {
   background: var(--color-surface);
   color: var(--color-ink);
+  caret-color: var(--color-primary);
+}
+
+::selection {
+  background: var(--color-accent-green);
+  color: var(--color-primary-dark);
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+table, td, th {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
 }
