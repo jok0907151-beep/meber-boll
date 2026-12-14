@@ -1,0 +1,634 @@
+"use client";
+import { useState, useTransition } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Edit3, History, Plus, Ban, Trash2 } from "lucide-react";
+import { cancelEventFree, cloneEvent, createEvent, deleteEvent, updateEvent } from "./actions";
+
+export type EventItem = {
+  id: number;
+  type: "training" | "match";
+  title: string;
+  description: string | null;
+  start_at: string;
+  end_at: string | null;
+  location: string;
+  age_group: string | null;
+  created_at: string;
+  attendanceCount: number;
+};
+
+export type EventLogItem = {
+  id: number;
+  action: string;
+  entity_id: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  at: string;
+  actorName: string;
+};
+
+const WEEKDAYS = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
+const DAY_OPTS = [
+  { val: 1, label: "จ" },
+  { val: 2, label: "อ" },
+  { val: 3, label: "พ" },
+  { val: 4, label: "พฤ" },
+  { val: 5, label: "ศ" },
+  { val: 6, label: "ส" },
+  { val: 0, label: "อา" },
+];
+
+function toBangkokDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+}
+
+function toBangkokTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Bangkok" });
+}
+
+function calcDurationHours(startIso: string, endIso: string | null) {
+  if (!endIso) return 2;
+  const hrs = (new Date(endIso).getTime() - new Date(startIso).getTime()) / 3600000;
+  return hrs > 0 ? Number(hrs.toFixed(1)) : 2;
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  create: "สร้างกิจกรรม",
+  batch_create: "เปิดรายวันอัตโนมัติ",
+  clone: "โคลนกิจกรรม",
+  update: "แก้ไข/เปลี่ยนชื่อ",
+  cancel_free: "ยกเลิกฟรี (คนไม่ครบ)",
+  delete: "ลบกิจกรรม",
+};
+
+export function EventsManager({
+  events,
+  logs,
+  ageGroups,
+  todayKey,
+}: {
+  events: EventItem[];
+  logs: EventLogItem[];
+  ageGroups: string[];
+  todayKey: string;
+}) {
+  const [tab, setTab] = useState<"calendar" | "list" | "history">("calendar");
+  const [monthOffset, setMonthOffset] = useState(0);
+
+  // Form states (pre-fillable via Clone or Clicking calendar date)
+  const [mode, setMode] = useState<"single" | "daily">("single");
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState<"training" | "match">("training");
+  const [date, setDate] = useState(todayKey);
+  const [endDate, setEndDate] = useState(todayKey);
+  const [startTime, setStartTime] = useState("17:30");
+  const [durationHours, setDurationHours] = useState("2");
+  const [location, setLocation] = useState("สนามคลองเรียน 2");
+  const [ageGroup, setAgeGroup] = useState("");
+  const [feeMode, setFeeMode] = useState("รายวัน (จ่ายหน้างาน) / เหมา 28–3");
+  const [gkFree, setGkFree] = useState(true);
+  const [ruleNote, setRuleNote] = useState("แพ้อยู่ ชนะออก");
+  const [description, setDescription] = useState("");
+  const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
+
+  // Edit & Clone Modal states
+  const [editing, setEditing] = useState<EventItem | null>(null);
+  const [cloning, setCloning] = useState<EventItem | null>(null);
+  const [search, setSearch] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  // Compute calendar month cells (Mon-start grid)
+  const baseDate = new Date(`${todayKey.slice(0, 7)}-01T12:00:00+07:00`);
+  const viewMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + monthOffset, 1, 12, 0, 0);
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const firstDow = (viewMonth.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const monthTitle = viewMonth.toLocaleDateString("th-TH", { month: "long", year: "numeric" });
+
+  const eventsByDate = new Map<string, EventItem[]>();
+  for (const ev of events) {
+    const dk = toBangkokDate(ev.start_at);
+    const arr = eventsByDate.get(dk) ?? [];
+    arr.push(ev);
+    eventsByDate.set(dk, arr);
+  }
+
+  function applyPreset(preset: "weekday" | "match" | "activity") {
+    if (preset === "weekday") {
+      setTitle("ซ้อมฟุตบอลชมรม (วันธรรมดา)");
+      setType("training");
+      setStartTime("17:30");
+      setDurationHours("2");
+      setFeeMode("รายวัน (จ่ายหน้างาน) / เหมา 28–3");
+      setGkFree(true);
+      setRuleNote("แพ้อยู่ ชนะออก");
+    } else if (preset === "match") {
+      setTitle("แข่งขัน / อุ่นเครื่องชมรม");
+      setType("match");
+      setStartTime("16:30");
+      setDurationHours("3");
+      setFeeMode("ตามมติทีม (50/50 หรือ 90/10)");
+      setGkFree(true);
+      setRuleNote("ส่งทีมตามวัตถุประสงค์");
+    } else {
+      setTitle("กิจกรรมชมรม / ทำบุญ / รับเสื้อ");
+      setType("training");
+      setStartTime("09:00");
+      setDurationHours("3");
+      setFeeMode("เก็บเพิ่มกิจกรรม (กดยอมรับ/ปฏิเสธได้)");
+      setGkFree(false);
+      setRuleNote("อนุมัติตามกฎชมรม");
+    }
+  }
+
+  function copyIntoForm(ev: EventItem) {
+    setTitle(`${ev.title} (โคลน)`);
+    setType(ev.type);
+    setDate(todayKey);
+    setStartTime(toBangkokTime(ev.start_at));
+    setDurationHours(String(calcDurationHours(ev.start_at, ev.end_at)));
+    setLocation(ev.location);
+    setAgeGroup(ev.age_group ?? "");
+    setDescription(ev.description ?? "");
+    setMode("single");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setMsg(`คัดลอกข้อมูลจาก "${ev.title}" ลงฟอร์มแล้ว ปรับวันที่/เวลาแล้วกดบันทึกได้เลย`);
+  }
+
+  function toggleWeekday(d: number) {
+    setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
+  }
+
+  const filteredEvents = events.filter((ev) => {
+    if (!search.trim()) return true;
+    return `${ev.title} ${ev.location} ${ev.age_group ?? ""}`.toLowerCase().includes(search.toLowerCase());
+  });
+
+  function runAction(fn: (fd: FormData) => Promise<void>, fd: FormData, successMsg: string, onDone?: () => void) {
+    setErr("");
+    setMsg("");
+    startTransition(async () => {
+      try {
+        await fn(fd);
+        setMsg(successMsg);
+        onDone?.();
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "เกิดข้อผิดพลาด");
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Detailed Event Creator */}
+      <section className="rounded-2xl bg-white p-5 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <Plus className="h-5 w-5 text-primary" /> เปิดกิจกรรมแบบละเอียด / เปิดรายวัน / โคลน
+            </h2>
+            <p className="text-xs text-muted">สร้างทีละวัน หรือเปิดต่อเนื่องเป็นรายวัน (เช่น จ–ศ ตลอดเดือน) พร้อมระบุชั่วโมงและกติกา</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => applyPreset("weekday")} className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+              คีย์ลัด: ซ้อมวันธรรมดา
+            </button>
+            <button type="button" onClick={() => applyPreset("match")} className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+              คีย์ลัด: แข่งขัน/อุ่นเครื่อง
+            </button>
+            <button type="button" onClick={() => applyPreset("activity")} className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">
+              คีย์ลัด: กิจกรรมชมรม
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            fd.set("mode", mode);
+            for (const w of weekdays) fd.append("weekdays", String(w));
+            runAction(createEvent, fd, mode === "daily" ? "เปิดกิจกรรมรายวันสำเร็จ!" : "สร้างกิจกรรมสำเร็จ!", () => setTitle(""));
+          }}
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMode("single")}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${mode === "single" ? "bg-primary text-white" : "bg-slate-100 text-slate-700"}`}
+            >
+              เปิด 1 วัน
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("daily")}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${mode === "daily" ? "bg-primary text-white" : "bg-slate-100 text-slate-700"}`}
+            >
+              เปิดรายวันต่อเนื่อง (หลายวันรวด)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <input
+              name="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              placeholder="ชื่อกิจกรรม เช่น ซ้อมเย็น / ฟุตบอลอาวุโส"
+              className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm sm:col-span-2"
+            />
+            <select name="type" value={type} onChange={(e) => setType(e.target.value as "training" | "match")} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm">
+              <option value="training">ฝึกซ้อม / เตะประจำวัน</option>
+              <option value="match">แข่งขัน / อุ่นเครื่อง / ทัวร์นาเมนต์</option>
+            </select>
+            <select name="ageGroup" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm">
+              <option value="">ทุกรุ่นอายุ</option>
+              {ageGroups.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-muted">{mode === "daily" ? "ตั้งแต่วันที่" : "วันที่จัดกิจกรรม"}</label>
+              <input name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+            </div>
+
+            {mode === "daily" && (
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-muted">ถึงวันที่ (สูงสุด 60 วัน)</label>
+                <input name="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-muted">เวลาเริ่ม</label>
+              <input name="startTime" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-muted">เล่นวันละกี่ชั่วโมง</label>
+              <input name="durationHours" type="number" step="0.5" min="0.5" max="12" value={durationHours} onChange={(e) => setDurationHours(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+            </div>
+
+            <div className={mode === "daily" ? "sm:col-span-4" : "sm:col-span-1"}>
+              <label className="mb-1 block text-[11px] font-medium text-muted">สถานที่</label>
+              <input name="location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="สถานที่" className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+            </div>
+          </div>
+
+          {mode === "daily" && (
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="mb-2 text-xs font-bold text-slate-700">เลือกวันในสัปดาห์ที่เปิด:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {DAY_OPTS.map((d) => (
+                  <button
+                    key={d.val}
+                    type="button"
+                    onClick={() => toggleWeekday(d.val)}
+                    className={`rounded-lg px-3 py-1 text-xs font-bold ${weekdays.includes(d.val) ? "bg-primary text-white" : "bg-white text-slate-600 border border-slate-200"}`}
+                  >
+                    วัน{d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <input name="feeMode" value={feeMode} onChange={(e) => setFeeMode(e.target.value)} placeholder="เงื่อนไขค่าใช้จ่าย" className="min-h-10 rounded-xl border border-slate-200 px-3 text-xs" />
+            <input name="ruleNote" value={ruleNote} onChange={(e) => setRuleNote(e.target.value)} placeholder="กติกา (เช่น แพ้อยู่ ชนะออก)" className="min-h-10 rounded-xl border border-slate-200 px-3 text-xs" />
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium">
+              <input type="checkbox" name="gkFree" checked={gkFree} onChange={(e) => setGkFree(e.target.checked)} />
+              ผู้รักษาประตู (ประตู) เล่นฟรี
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input name="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="รายละเอียดเพิ่มเติม / เอกสารเชิญชวน (ถ้ามี)" className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm" />
+            <button disabled={pending} className="min-h-11 rounded-xl bg-primary px-6 text-sm font-bold text-white hover:bg-primary-dark disabled:opacity-60">
+              {pending ? "กำลังบันทึก..." : mode === "daily" ? "+ เปิดกิจกรรมรายวัน" : "+ บันทึกกิจกรรม"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {msg && <p className="rounded-xl bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-700">{msg}</p>}
+      {err && <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-bold text-danger">{err}</p>}
+
+      {/* View Switcher Tabs */}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setTab("calendar")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "calendar" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
+          <CalendarDays className="h-4 w-4" /> ตารางปฏิทินรายเดือน
+        </button>
+        <button type="button" onClick={() => setTab("list")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "list" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
+          <Edit3 className="h-4 w-4" /> ตารางจัดการ / แก้ไข / โคลน ({events.length})
+        </button>
+        <button type="button" onClick={() => setTab("history")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "history" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
+          <History className="h-4 w-4" /> ประวัติการแก้ไข-โคลน-ลบ ({logs.length})
+        </button>
+      </div>
+
+      {/* Tab 1: Monthly Calendar Table */}
+      {tab === "calendar" && (
+        <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <button type="button" onClick={() => setMonthOffset((m) => m - 1)} className="rounded-xl border border-slate-200 p-2 hover:bg-slate-50">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="text-center">
+              <h2 className="text-lg font-bold">{monthTitle}</h2>
+              <button type="button" onClick={() => setMonthOffset(0)} className="text-xs text-primary hover:underline">กลับเดือนปัจจุบัน</button>
+            </div>
+            <button type="button" onClick={() => setMonthOffset((m) => m + 1)} className="rounded-xl border border-slate-200 p-2 hover:bg-slate-50">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse table-fixed">
+              <thead>
+                <tr className="bg-slate-50 text-xs font-bold text-muted">
+                  {WEEKDAYS.map((w) => (
+                    <th key={w} className="border border-slate-200 py-2 text-center">วัน{w}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: Math.ceil((firstDow + daysInMonth) / 7) }, (_, weekIdx) => (
+                  <tr key={weekIdx}>
+                    {Array.from({ length: 7 }, (_, colIdx) => {
+                      const dayNum = weekIdx * 7 + colIdx - firstDow + 1;
+                      if (dayNum < 1 || dayNum > daysInMonth) {
+                        return <td key={colIdx} className="h-24 border border-slate-100 bg-slate-50/40" />;
+                      }
+                      const dk = `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+                      const dayEvents = eventsByDate.get(dk) ?? [];
+                      const isToday = dk === todayKey;
+                      return (
+                        <td key={colIdx} className={`h-24 align-top border border-slate-200 p-1.5 ${isToday ? "bg-emerald-50/40" : ""}`}>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className={`text-xs font-bold ${isToday ? "rounded-full bg-primary px-1.5 py-0.5 text-white" : "text-slate-700"}`}>{dayNum}</span>
+                            <button
+                              type="button"
+                              onClick={() => { setDate(dk); setMode("single"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                              title="เพิ่มกิจกรรมวันนี้"
+                              className="rounded px-1 text-[10px] font-bold text-primary hover:bg-emerald-50"
+                            >
+                              + เพิ่ม
+                            </button>
+                          </div>
+                          <div className="space-y-1">
+                            {dayEvents.map((ev) => {
+                              const canceled = ev.title.startsWith("[ยกเลิกฟรี]");
+                              return (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() => setEditing(ev)}
+                                  className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[10px] font-bold ${
+                                    canceled
+                                      ? "bg-slate-200 text-slate-600 line-through"
+                                      : ev.type === "match"
+                                        ? "bg-blue-100 text-blue-800 hover:bg-blue-200"
+                                        : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                  }`}
+                                >
+                                  {toBangkokTime(ev.start_at)} {ev.title} ({ev.attendanceCount})
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Tab 2: Detailed Table & Actions */}
+      {tab === "list" && (
+        <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาชื่อกิจกรรม, สถานที่, รุ่นอายุ..."
+              className="min-h-10 w-full max-w-xs rounded-xl border border-slate-200 px-3 text-sm"
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs text-muted">
+                <tr>
+                  <th className="p-3">วัน-เวลา</th>
+                  <th>ชั่วโมง</th>
+                  <th>ชื่อกิจกรรม / รายละเอียด</th>
+                  <th>รุ่นอายุ</th>
+                  <th>สถานที่</th>
+                  <th>เช็กชื่อ</th>
+                  <th className="pr-3 text-right">จัดการ (แก้ไข/โคลน/ลบ)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!filteredEvents.length && <tr><td colSpan={7} className="p-6 text-center text-muted">ยังไม่มีกิจกรรม</td></tr>}
+                {filteredEvents.map((ev) => {
+                  const hrs = calcDurationHours(ev.start_at, ev.end_at);
+                  const canceled = ev.title.startsWith("[ยกเลิกฟรี]");
+                  return (
+                    <tr key={ev.id} className="border-t border-slate-100">
+                      <td className="p-3 text-xs whitespace-nowrap">
+                        {new Date(ev.start_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Bangkok" })}
+                      </td>
+                      <td className="text-xs text-muted">{hrs} ชม.</td>
+                      <td className="py-2 pr-2">
+                        <p className={`font-bold ${canceled ? "text-muted line-through" : "text-ink"}`}>{ev.title}</p>
+                        {ev.description && <p className="text-xs text-muted">{ev.description}</p>}
+                      </td>
+                      <td className="text-xs">{ev.age_group ?? "ทุกรุ่น"}</td>
+                      <td className="text-xs">{ev.location}</td>
+                      <td className="font-bold text-primary-dark">{ev.attendanceCount} คน</td>
+                      <td className="pr-3 text-right whitespace-nowrap">
+                        <div className="inline-flex flex-wrap justify-end gap-1">
+                          <button type="button" onClick={() => setEditing(ev)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200">
+                            <Edit3 className="h-3 w-3" /> แก้ไข/เปลี่ยนชื่อ
+                          </button>
+                          <button type="button" onClick={() => setCloning(ev)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100">
+                            <Copy className="h-3 w-3" /> โคลน
+                          </button>
+                          <button type="button" onClick={() => copyIntoForm(ev)} className="rounded-lg bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
+                            ใส่ฟอร์ม
+                          </button>
+                          {!canceled && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const fd = new FormData();
+                                fd.set("id", String(ev.id));
+                                runAction(cancelEventFree, fd, `ยกเลิกฟรี "${ev.title}" แล้ว`);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700"
+                            >
+                              <Ban className="h-3 w-3" /> ยกเลิกฟรี
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!confirm(`ยืนยันลบกิจกรรม "${ev.title}"?`)) return;
+                              const fd = new FormData();
+                              fd.set("id", String(ev.id));
+                              runAction(deleteEvent, fd, `ลบ "${ev.title}" แล้ว`);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-danger"
+                          >
+                            <Trash2 className="h-3 w-3" /> ลบ
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Tab 3: History Audit Log */}
+      {tab === "history" && (
+        <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <h2 className="mb-3 text-sm font-bold">ประวัติการสร้าง, โคลน, แก้ไขชื่อ, ยกเลิกฟรี และลบกิจกรรม</h2>
+          <div className="space-y-2">
+            {logs.length === 0 && <p className="py-4 text-center text-sm text-muted">ยังไม่มีประวัติการทำรายการ</p>}
+            {logs.map((l) => (
+              <div key={l.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800">{ACTION_LABEL[l.action] ?? l.action} · โดย {l.actorName}</span>
+                  <span className="text-muted">{new Date(l.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Bangkok" })}</span>
+                </div>
+                {l.before?.title && l.after?.title && l.before.title !== l.after.title ? (
+                  <p className="mt-1 text-slate-700">เปลี่ยนชื่อ: <span className="line-through text-muted">{String(l.before.title)}</span> → <strong>{String(l.after.title)}</strong></p>
+                ) : (
+                  <p className="mt-1 text-slate-700">
+                    {String(l.after?.title ?? l.before?.title ?? "")}
+                    {l.after?.count ? ` (${String(l.after.count)} วัน)` : ""}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Edit / Rename Modal */}
+      {editing && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <h3 className="mb-3 text-lg font-bold">แก้ไข / เปลี่ยนชื่อกิจกรรม</h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                runAction(updateEvent, fd, "บันทึกการแก้ไขเรียบร้อย", () => setEditing(null));
+              }}
+              className="space-y-3"
+            >
+              <input type="hidden" name="id" value={editing.id} />
+              <div>
+                <label className="mb-1 block text-xs font-bold">ชื่อกิจกรรม</label>
+                <input name="title" defaultValue={editing.title} required className="min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold">ประเภท</label>
+                  <select name="type" defaultValue={editing.type} className="min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm">
+                    <option value="training">ฝึกซ้อม</option>
+                    <option value="match">แข่งขัน</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold">รุ่นอายุ</label>
+                  <select name="ageGroup" defaultValue={editing.age_group ?? ""} className="min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm">
+                    <option value="">ทุกรุ่นอายุ</option>
+                    {ageGroups.map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold">วันที่</label>
+                  <input name="date" type="date" defaultValue={toBangkokDate(editing.start_at)} required className="min-h-10 w-full rounded-xl border border-slate-200 px-2 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold">เวลาเริ่ม</label>
+                  <input name="startTime" type="time" defaultValue={toBangkokTime(editing.start_at)} required className="min-h-10 w-full rounded-xl border border-slate-200 px-2 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold">ชั่วโมง</label>
+                  <input name="durationHours" type="number" step="0.5" defaultValue={calcDurationHours(editing.start_at, editing.end_at)} className="min-h-10 w-full rounded-xl border border-slate-200 px-2 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">สถานที่</label>
+                <input name="location" defaultValue={editing.location} className="min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">รายละเอียด</label>
+                <textarea name="description" rows={2} defaultValue={editing.description ?? ""} className="w-full rounded-xl border border-slate-200 p-2 text-sm" />
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setCloning(editing); setEditing(null); }}
+                  className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"
+                >
+                  โคลนงานนี้ →
+                </button>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">ปิด</button>
+                  <button disabled={pending} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">บันทึกการแก้ไข</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Clone Modal */}
+      {cloning && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <h3 className="mb-3 text-lg font-bold">โคลนกิจกรรมไปยังวันใหม่</h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                runAction(cloneEvent, fd, "โคลนกิจกรรมเรียบร้อย!", () => setCloning(null));
+              }}
+              className="space-y-3"
+            >
+              <input type="hidden" name="sourceId" value={cloning.id} />
+              <div>
+                <label className="mb-1 block text-xs font-bold">ชื่อกิจกรรมใหม่</label>
+                <input name="title" defaultValue={cloning.title.replace(/^\[ยกเลิกฟรี\]\s*/, "")} required className="min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">วันที่ต้องการโคลนไป</label>
+                <input name="targetDate" type="date" defaultValue={todayKey} required className="min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setCloning(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">ยกเลิก</button>
+                <button disabled={pending} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">ยืนยันโคลนกิจกรรม</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
