@@ -1,11 +1,12 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, Edit3, History, Plus, Ban, Trash2 } from "lucide-react";
-import { cancelEventFree, cloneEvent, createEvent, deleteEvent, updateEvent } from "./actions";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Edit3, ExternalLink, History, Plus, Ban, Trash2 } from "lucide-react";
+import { cancelEventFree, cloneEvent, createEvent, deleteEvent, updateEvent, type BillingMode } from "./actions";
 
 export type EventItem = {
   id: number;
-  type: "training" | "match";
+  type: "training" | "match" | "activity";
   title: string;
   description: string | null;
   start_at: string;
@@ -13,6 +14,15 @@ export type EventItem = {
   location: string;
   age_group: string | null;
   created_at: string;
+  billing_mode: BillingMode;
+  member_fee: number;
+  club_subsidy_per_person: number;
+  club_budget_total: number;
+  required_approvals: number;
+  reg_open_at: string | null;
+  reg_close_at: string | null;
+  is_cancelled: boolean;
+  sponsors: string[];
   attendanceCount: number;
 };
 
@@ -77,7 +87,15 @@ export function EventsManager({
   // Form states (pre-fillable via Clone or Clicking calendar date)
   const [mode, setMode] = useState<"single" | "daily">("single");
   const [title, setTitle] = useState("");
-  const [type, setType] = useState<"training" | "match">("training");
+  const [type, setType] = useState<"training" | "match" | "activity">("training");
+  const [billingMode, setBillingMode] = useState<BillingMode>("daily_or_monthly");
+  const [memberFee, setMemberFee] = useState("50");
+  const [clubSubsidyPerPerson, setClubSubsidyPerPerson] = useState("0");
+  const [clubBudgetTotal, setClubBudgetTotal] = useState("0");
+  const [requiredApprovals, setRequiredApprovals] = useState("0");
+  const [regOpenAt, setRegOpenAt] = useState("");
+  const [regCloseAt, setRegCloseAt] = useState("");
+  const [sponsorsText, setSponsorsText] = useState("");
   const [date, setDate] = useState(todayKey);
   const [endDate, setEndDate] = useState(todayKey);
   const [startTime, setStartTime] = useState("17:30");
@@ -115,37 +133,77 @@ export function EventsManager({
     eventsByDate.set(dk, arr);
   }
 
-  function applyPreset(preset: "weekday" | "match" | "activity") {
-    if (preset === "weekday") {
-      setTitle("ซ้อมฟุตบอลชมรม (วันธรรมดา)");
+  function applyPreset(preset: "weekday5" | "oct1_free" | "shirt_copay" | "tournament_20k") {
+    if (preset === "weekday5") {
+      setMode("daily");
+      setWeekdays([1, 2, 3, 4, 5]);
+      setTitle("เตะบอลประจำสัปดาห์ (จ–ศ)");
       setType("training");
+      setBillingMode("daily_or_monthly");
+      setMemberFee("50");
+      setClubSubsidyPerPerson("0");
+      setClubBudgetTotal("0");
+      setRequiredApprovals("0");
       setStartTime("17:30");
       setDurationHours("2");
-      setFeeMode("รายวัน (จ่ายหน้างาน) / เหมา 28–3");
+      setFeeMode("รายวัน (จ่ายหน้างาน) / เหมาเดือน (28–3)");
       setGkFree(true);
       setRuleNote("แพ้อยู่ ชนะออก");
-    } else if (preset === "match") {
-      setTitle("แข่งขัน / อุ่นเครื่องชมรม");
-      setType("match");
+    } else if (preset === "oct1_free") {
+      setMode("single");
+      setTitle("เตะฟุตบอลกิจกรรมชมรม (ฟรี · อนุมัติ 3 คน)");
+      setType("activity");
+      setBillingMode("free_club_budget");
+      setMemberFee("0");
+      setClubSubsidyPerPerson("0");
+      setClubBudgetTotal("3000");
+      setRequiredApprovals("3");
+      setStartTime("17:00");
+      setDurationHours("3");
+      setFeeMode("ฟรีสมาชิก — ใช้เงินชมรม");
+      setGkFree(true);
+      setRuleNote("ต้องมีกรรมการอนุมัติ 3 คนขึ้นไป");
+    } else if (preset === "shirt_copay") {
+      setMode("single");
+      setTitle("กิจกรรมเตะบอล & สั่งทำเสื้อชมรม");
+      setType("activity");
+      setBillingMode("shirt_copay");
+      setMemberFee("100");
+      setClubSubsidyPerPerson("200");
+      setClubBudgetTotal("0");
+      setRequiredApprovals("0");
       setStartTime("16:30");
       setDurationHours("3");
-      setFeeMode("ตามมติทีม (50/50 หรือ 90/10)");
-      setGkFree(true);
-      setRuleNote("ส่งทีมตามวัตถุประสงค์");
-    } else {
-      setTitle("กิจกรรมชมรม / ทำบุญ / รับเสื้อ");
-      setType("training");
-      setStartTime("09:00");
-      setDurationHours("3");
-      setFeeMode("เก็บเพิ่มกิจกรรม (กดยอมรับ/ปฏิเสธได้)");
+      setSponsorsText("สปอนเซอร์หลักชมรม");
+      setFeeMode("สมาชิก 100 บ. + เบิกชมรมคนละ 200 บ.");
       setGkFree(false);
-      setRuleNote("อนุมัติตามกฎชมรม");
+      setRuleNote("เลือกไซส์เสื้อและเบอร์เสื้อตอนลงสมัคร");
+    } else {
+      setMode("single");
+      setTitle("จัดฟุตบอลชมรม (งบชมรม 20,000 บ.)");
+      setType("match");
+      setBillingMode("club_tournament");
+      setMemberFee("0");
+      setClubSubsidyPerPerson("0");
+      setClubBudgetTotal("20000");
+      setRequiredApprovals("3");
+      setStartTime("08:30");
+      setDurationHours("8");
+      setFeeMode("ไม่เก็บเงินผู้ร่วมงาน — งบชมรม 20,000 บ.");
+      setGkFree(true);
+      setRuleNote("ลงทะเบียนเช็กจำนวนผู้ร่วมกิจกรรม");
     }
   }
 
   function copyIntoForm(ev: EventItem) {
     setTitle(`${ev.title} (โคลน)`);
     setType(ev.type);
+    setBillingMode(ev.billing_mode);
+    setMemberFee(String(ev.member_fee ?? 0));
+    setClubSubsidyPerPerson(String(ev.club_subsidy_per_person ?? 0));
+    setClubBudgetTotal(String(ev.club_budget_total ?? 0));
+    setRequiredApprovals(String(ev.required_approvals ?? 0));
+    setSponsorsText((ev.sponsors ?? []).join(", "));
     setDate(todayKey);
     setStartTime(toBangkokTime(ev.start_at));
     setDurationHours(String(calcDurationHours(ev.start_at, ev.end_at)));
@@ -192,14 +250,17 @@ export function EventsManager({
             <p className="text-xs text-muted">สร้างทีละวัน หรือเปิดต่อเนื่องเป็นรายวัน (เช่น จ–ศ ตลอดเดือน) พร้อมระบุชั่วโมงและกติกา</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => applyPreset("weekday")} className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-              คีย์ลัด: ซ้อมวันธรรมดา
+            <button type="button" onClick={() => applyPreset("weekday5")} className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100">
+              1. เตะ 5 วัน จ–ศ (รายวัน/เหมา)
             </button>
-            <button type="button" onClick={() => applyPreset("match")} className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
-              คีย์ลัด: แข่งขัน/อุ่นเครื่อง
+            <button type="button" onClick={() => applyPreset("oct1_free")} className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100">
+              2. งานฟรี + งบชมรม (อนุมัติ 3 คน)
             </button>
-            <button type="button" onClick={() => applyPreset("activity")} className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">
-              คีย์ลัด: กิจกรรมชมรม
+            <button type="button" onClick={() => applyPreset("shirt_copay")} className="rounded-lg bg-purple-50 px-2.5 py-1 text-xs font-bold text-purple-700 hover:bg-purple-100">
+              3. ทำเสื้อ 100+200 (ไซส์/สปอนเซอร์)
+            </button>
+            <button type="button" onClick={() => applyPreset("tournament_20k")} className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100">
+              4. จัดแข่งชมรม (งบ 20,000 บ.)
             </button>
           </div>
         </div>
@@ -240,9 +301,10 @@ export function EventsManager({
               placeholder="ชื่อกิจกรรม เช่น ซ้อมเย็น / ฟุตบอลอาวุโส"
               className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm sm:col-span-2"
             />
-            <select name="type" value={type} onChange={(e) => setType(e.target.value as "training" | "match")} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm">
+            <select name="type" value={type} onChange={(e) => setType(e.target.value as "training" | "match" | "activity")} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm">
               <option value="training">ฝึกซ้อม / เตะประจำวัน</option>
-              <option value="match">แข่งขัน / อุ่นเครื่อง / ทัวร์นาเมนต์</option>
+              <option value="match">แข่งขัน / ทัวร์นาเมนต์</option>
+              <option value="activity">กิจกรรมชมรม / ทำเสื้อ</option>
             </select>
             <select name="ageGroup" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm">
               <option value="">ทุกรุ่นอายุ</option>
@@ -294,6 +356,46 @@ export function EventsManager({
               </div>
             </div>
           )}
+
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">โหมดการเก็บเงิน / งบชมรม</label>
+              <select name="billingMode" value={billingMode} onChange={(e) => setBillingMode(e.target.value as BillingMode)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs">
+                <option value="daily_or_monthly">1. รายวัน / เช็กสิทธิ์เหมาเดือน (28–3)</option>
+                <option value="free_club_budget">2. ฟรีสมาชิก — ใช้งบชมรม (อนุมัติ 3 คน)</option>
+                <option value="shirt_copay">3. ทำเสื้อ (สมาชิกจ่าย + ชมรมสมทบ)</option>
+                <option value="club_tournament">4. จัดแข่งชมรม — งบชมรมเต็มจำนวน</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">เก็บสมาชิก/คน (บาท)</label>
+              <input name="memberFee" type="number" min="0" value={memberFee} onChange={(e) => setMemberFee(e.target.value)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">ชมรมสมทบ/คน (เช่น 200)</label>
+              <input name="clubSubsidyPerPerson" type="number" min="0" value={clubSubsidyPerPerson} onChange={(e) => setClubSubsidyPerPerson(e.target.value)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">งบชมรมรวม (เช่น 20000)</label>
+              <input name="clubBudgetTotal" type="number" min="0" value={clubBudgetTotal} onChange={(e) => setClubBudgetTotal(e.target.value)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">จำนวนคนอนุมัติขั้นต่ำ (เช่น 3)</label>
+              <input name="requiredApprovals" type="number" min="0" max="10" value={requiredApprovals} onChange={(e) => setRequiredApprovals(e.target.value)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">สปอนเซอร์ (คั่นด้วย ,)</label>
+              <input name="sponsors" value={sponsorsText} onChange={(e) => setSponsorsText(e.target.value)} placeholder="เช่น ร้าน ก., บริษัท ข." className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">เปิดลงทะเบียน/สแกน QR ตั้งแต่</label>
+              <input name="regOpenAt" type="datetime-local" value={regOpenAt} onChange={(e) => setRegOpenAt(e.target.value)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-slate-700">ปิดรับลงทะเบียน/สแกน QR ถึง</label>
+              <input name="regCloseAt" type="datetime-local" value={regCloseAt} onChange={(e) => setRegCloseAt(e.target.value)} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-xs" />
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <input name="feeMode" value={feeMode} onChange={(e) => setFeeMode(e.target.value)} placeholder="เงื่อนไขค่าใช้จ่าย" className="min-h-10 rounded-xl border border-slate-200 px-3 text-xs" />
@@ -454,6 +556,9 @@ export function EventsManager({
                       <td className="font-bold text-primary-dark">{ev.attendanceCount} คน</td>
                       <td className="pr-3 text-right whitespace-nowrap">
                         <div className="inline-flex flex-wrap justify-end gap-1">
+                          <Link href={`/admin/events/${ev.id}`} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100">
+                            <ExternalLink className="h-3 w-3" /> จัดการ/เช็กชื่อ
+                          </Link>
                           <button type="button" onClick={() => setEditing(ev)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200">
                             <Edit3 className="h-3 w-3" /> แก้ไข/เปลี่ยนชื่อ
                           </button>
@@ -582,13 +687,18 @@ export function EventsManager({
                 <textarea name="description" rows={2} defaultValue={editing.description ?? ""} className="w-full rounded-xl border border-slate-200 p-2 text-sm" />
               </div>
               <div className="flex flex-wrap justify-between gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => { setCloning(editing); setEditing(null); }}
-                  className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"
-                >
-                  โคลนงานนี้ →
-                </button>
+                <div className="flex gap-1.5">
+                  <Link href={`/admin/events/${editing.id}`} className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
+                    เช็กชื่อ & อนุมัติงบ →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => { setCloning(editing); setEditing(null); }}
+                    className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"
+                  >
+                    โคลนงานนี้
+                  </button>
+                </div>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">ปิด</button>
                   <button disabled={pending} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">บันทึกการแก้ไข</button>

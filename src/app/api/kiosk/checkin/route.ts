@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     resolvedMemberId = found.id;
   }
 
-  const [{ data: flag }, { data: member }, { data: ms }] = await Promise.all([
+  const [{ data: flag }, { data: member }, { data: ms }, { data: ev }] = await Promise.all([
     admin.from("settings").select("value").eq("key", "kiosk_enabled").maybeSingle(),
     admin.from("profiles").select("id, full_name, age_group, checkin_pin, is_goalkeeper").eq("id", resolvedMemberId!).maybeSingle(),
     admin
@@ -48,12 +48,23 @@ export async function POST(req: Request) {
       .order("end_date", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    admin.from("events").select("title, billing_mode, member_fee, reg_open_at, reg_close_at, is_cancelled").eq("id", event_id).maybeSingle(),
   ]);
 
   if (flag?.value === false || flag?.value === "false") {
     return NextResponse.json({ error: "โหมดแท็บเล็ตสนามถูกปิดอยู่" }, { status: 403 });
   }
   if (!member) return NextResponse.json({ error: "ไม่พบสมาชิก" }, { status: 404 });
+  if (ev?.is_cancelled) {
+    return NextResponse.json({ error: `กิจกรรม "${ev.title}" ถูกยกเลิกฟรีแล้ว` }, { status: 400 });
+  }
+  const nowMs = Date.now();
+  if (ev?.reg_open_at && nowMs < new Date(ev.reg_open_at).getTime()) {
+    return NextResponse.json({ error: "ยังไม่ถึงเวลาเปิดลงทะเบียนของกิจกรรมนี้" }, { status: 400 });
+  }
+  if (ev?.reg_close_at && nowMs > new Date(ev.reg_close_at).getTime()) {
+    return NextResponse.json({ error: "หมดเวลาเปิดรับลงทะเบียนของกิจกรรมนี้แล้ว" }, { status: 400 });
+  }
 
   if (member.checkin_pin && member.checkin_pin !== (pin || "").trim()) {
     return NextResponse.json({ error: "รหัส PIN ไม่ถูกต้อง ❌" }, { status: 401 });
@@ -64,7 +75,9 @@ export async function POST(req: Request) {
     { onConflict: "event_id,member_id" }
   );
 
-  const active = (ms?.end_date ? new Date(ms.end_date) >= new Date() : false) || !!member.is_goalkeeper;
+  const hasMonthly = ms?.end_date ? new Date(ms.end_date) >= new Date() : false;
+  const isFreeEvent = ev?.billing_mode === "free_club_budget" || ev?.billing_mode === "club_tournament" || !!member.is_goalkeeper;
+  const active = hasMonthly || isFreeEvent;
   let payPrompt: { uniqueAmount: number; payload: string; invoiceId: number } | null = null;
 
   if (!active) {
@@ -73,9 +86,10 @@ export async function POST(req: Request) {
       admin.from("settings").select("value").eq("key", "promptpay_id").maybeSingle(),
       admin.from("invoices").select("unique_amount").in("status", ["unpaid", "overdue"]),
     ]);
+    const feeBase = Number(ev?.member_fee || 0) > 0 ? Number(ev?.member_fee) : Number(pkg?.price ?? 50);
     if (pkg) {
       const used = new Set((openInvs ?? []).map((i) => Number(i.unique_amount)));
-      const uniqueAmount = generateUniqueAmount(Number(pkg.price), used);
+      const uniqueAmount = generateUniqueAmount(feeBase, used);
       const { data: inv } = await admin
         .from("invoices")
         .insert({

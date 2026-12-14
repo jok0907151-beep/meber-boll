@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   }
 
   const [{ data: member }, { data: ms }, { data: confirmFlag }, { data: ev }] = await Promise.all([
-    admin.from("profiles").select("id, full_name, age_group, is_active").eq("id", resolvedMemberId).maybeSingle(),
+    admin.from("profiles").select("id, full_name, age_group, is_active, is_goalkeeper").eq("id", resolvedMemberId).maybeSingle(),
     admin
       .from("memberships")
       .select("end_date")
@@ -47,12 +47,22 @@ export async function POST(req: Request) {
       .limit(1)
       .maybeSingle(),
     admin.from("settings").select("value").eq("key", "require_member_confirm_manual").maybeSingle(),
-    admin.from("events").select("title").eq("id", event_id).maybeSingle(),
+    admin.from("events").select("title, billing_mode, member_fee, reg_open_at, reg_close_at, is_cancelled").eq("id", event_id).maybeSingle(),
   ]);
 
   if (!member) return NextResponse.json({ error: "ไม่พบสมาชิกจาก QR นี้" }, { status: 404 });
   if (member.is_active === false) {
     return NextResponse.json({ error: `บัญชีของ ${member.full_name} ถูกปิดใช้งานอยู่` }, { status: 403 });
+  }
+  if (ev?.is_cancelled) {
+    return NextResponse.json({ error: `กิจกรรม "${ev.title}" ถูกยกเลิกฟรีแล้ว` }, { status: 400 });
+  }
+  const nowMs = Date.now();
+  if (ev?.reg_open_at && nowMs < new Date(ev.reg_open_at).getTime()) {
+    return NextResponse.json({ error: "ยังไม่ถึงเวลาเปิดลงทะเบียนของกิจกรรมนี้" }, { status: 400 });
+  }
+  if (ev?.reg_close_at && nowMs > new Date(ev.reg_close_at).getTime()) {
+    return NextResponse.json({ error: "หมดเวลาเปิดรับลงทะเบียนของกิจกรรมนี้แล้ว" }, { status: 400 });
   }
 
   const needConfirm = mode === "manual" && confirmFlag?.value !== false && confirmFlag?.value !== "false";
@@ -82,10 +92,18 @@ export async function POST(req: Request) {
     ]).catch(() => {});
   }
 
-  const active = ms?.end_date ? new Date(ms.end_date) >= new Date() : false;
+  const hasMonthly = ms?.end_date ? new Date(ms.end_date) >= new Date() : false;
+  const isFreeEvent = ev?.billing_mode === "free_club_budget" || ev?.billing_mode === "club_tournament" || !!member.is_goalkeeper;
+  const active = hasMonthly || isFreeEvent;
+  const billingLabel = isFreeEvent
+    ? "ฟรี (ผู้รักษาประตู / งบชมรม)"
+    : hasMonthly
+      ? "เหมาจ่ายรายเดือน ✓"
+      : `รายวัน — เก็บ ฿${Number(ev?.member_fee || 50)}`;
+
   return NextResponse.json({
     ok: true,
     pendingConfirm: needConfirm,
-    member: { id: member.id, fullName: member.full_name, ageGroup: member.age_group, active },
+    member: { id: member.id, fullName: member.full_name, ageGroup: member.age_group, active, billingLabel },
   });
 }

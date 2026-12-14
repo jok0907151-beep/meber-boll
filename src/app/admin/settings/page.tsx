@@ -19,6 +19,7 @@ export default async function SettingsPage() {
   const coachFieldPay = map.get("coach_field_pay_enabled") !== false && map.get("coach_field_pay_enabled") !== "false";
   const kioskEnabled = map.get("kiosk_enabled") !== false && map.get("kiosk_enabled") !== "false";
   const selfCheckinEnabled = map.get("self_checkin_enabled") !== false && map.get("self_checkin_enabled") !== "false";
+  const allowMemberChangeRegCode = map.get("allow_member_change_reg_code") !== false && map.get("allow_member_change_reg_code") !== "false";
   const requireMemberConfirm = map.get("require_member_confirm_manual") !== false && map.get("require_member_confirm_manual") !== "false";
   const dynamicQrEnabled = map.get("dynamic_qr_enabled") !== false && map.get("dynamic_qr_enabled") !== "false";
   const geofenceEnabled = map.get("geofence_enabled") === true || map.get("geofence_enabled") === "true";
@@ -98,6 +99,10 @@ export default async function SettingsPage() {
           <label className="flex cursor-pointer items-center gap-2.5 text-sm">
             <input type="checkbox" name="selfCheckinEnabled" defaultChecked={selfCheckinEnabled} className="h-4 w-4 accent-primary" />
             <span>เปิดโหมดสแกน QR สนาม (`/member/self-checkin`) ให้สมาชิกเช็กชื่อจากมือถือตัวเอง</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" name="allowMemberChangeRegCode" defaultChecked={allowMemberChangeRegCode} className="h-4 w-4 accent-primary" />
+            <span>อนุญาตให้สมาชิกเปลี่ยนรหัสลงทะเบียน 10 หลัก / PIN ด้วยตนเองได้ (ในหน้าโปรไฟล์)</span>
           </label>
         </div>
 

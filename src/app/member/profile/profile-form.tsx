@@ -5,6 +5,7 @@ import { updateProfile } from "./actions";
 
 type ProfileData = {
   member_code?: string | null;
+  member_code_10?: string | null;
   full_name: string;
   phone: string | null;
   bank_account_name: string | null;
@@ -24,9 +25,11 @@ type ProfileData = {
 export function ProfileForm({
   profile,
   ageGroups,
+  allowChangeRegCode = true,
 }: {
   profile: ProfileData;
   ageGroups: string[];
+  allowChangeRegCode?: boolean;
 }) {
   const router = useRouter();
   const [childName, setChildName] = useState("");
@@ -104,9 +107,39 @@ export function ProfileForm({
           <label className="mb-1 block text-xs font-bold text-muted">ชื่อผู้ปกครอง (กรณีเยาวชน)</label>
           <input name="parentName" defaultValue={profile.parent_name ?? ""} className={input} />
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-bold text-muted">PIN เช็กชื่อที่แท็บเล็ตสนาม (4-6 หลัก)</label>
-          <input name="checkinPin" defaultValue={profile.checkin_pin ?? ""} maxLength={6} placeholder="เช่น 1234" className={input} />
+        <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">
+              รหัสลงทะเบียน 10 หลัก (ใช้กรอกที่เครื่องแอดมิน){!allowChangeRegCode ? " — ล็อกการแก้ไขโดยแอดมิน" : ""}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="profileCode10"
+                name="memberCode10"
+                defaultValue={profile.member_code_10 ?? ""}
+                maxLength={10}
+                readOnly={!allowChangeRegCode}
+                placeholder="เช่น 6912345678"
+                className={`${input} ${!allowChangeRegCode ? "bg-slate-100 text-muted" : ""}`}
+              />
+              {allowChangeRegCode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById("profileCode10") as HTMLInputElement | null;
+                    if (el) el.value = String(Math.floor(1000000000 + Math.random() * 9000000000));
+                  }}
+                  className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-secondary"
+                >
+                  สุ่มใหม่
+                </button>
+              )}
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-muted">PIN เช็กชื่อที่แท็บเล็ตสนาม (4-6 หลัก)</label>
+            <input name="checkinPin" defaultValue={profile.checkin_pin ?? ""} readOnly={!allowChangeRegCode} maxLength={6} placeholder="เช่น 1234" className={`${input} ${!allowChangeRegCode ? "bg-slate-100 text-muted" : ""}`} />
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>

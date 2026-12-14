@@ -16,6 +16,7 @@ export async function saveSettings(formData: FormData) {
   const coachFieldPay = formData.get("coachFieldPayEnabled") === "on";
   const kioskEnabled = formData.get("kioskEnabled") === "on";
   const selfCheckinEnabled = formData.get("selfCheckinEnabled") === "on";
+  const allowMemberChangeRegCode = formData.get("allowMemberChangeRegCode") === "on";
   const requireMemberConfirm = formData.get("requireMemberConfirm") === "on";
   const dynamicQrEnabled = formData.get("dynamicQrEnabled") === "on";
   const geofenceEnabled = formData.get("geofenceEnabled") === "on";
@@ -40,6 +41,7 @@ export async function saveSettings(formData: FormData) {
     sb.from("settings").upsert({ key: "coach_field_pay_enabled", value: coachFieldPay }),
     sb.from("settings").upsert({ key: "kiosk_enabled", value: kioskEnabled }),
     sb.from("settings").upsert({ key: "self_checkin_enabled", value: selfCheckinEnabled }),
+    sb.from("settings").upsert({ key: "allow_member_change_reg_code", value: allowMemberChangeRegCode }),
     sb.from("settings").upsert({ key: "require_member_confirm_manual", value: requireMemberConfirm }),
     sb.from("settings").upsert({ key: "dynamic_qr_enabled", value: dynamicQrEnabled }),
     sb.from("settings").upsert({ key: "geofence_enabled", value: geofenceEnabled }),

@@ -13,16 +13,18 @@ export default async function ProfilePage() {
   const { data: { user } } = await sb.auth.getUser();
   const activeId = await getActiveMemberId(user!.id);
 
-  const [{ data: profile }, { data: creds }, { data: ageRow }, { data: mentees }] = await Promise.all([
+  const [{ data: profile }, { data: creds }, { data: ageRow }, { data: mentees }, { data: regCodeFlag }] = await Promise.all([
     sb
       .from("profiles")
-      .select("member_code, full_name, phone, bank_account_name, birth_date, age_group, parent_name, jersey_number, checkin_pin, address, page_name, line_contact_id, blood_type, occupation, other_notes, mentor_id")
+      .select("member_code, member_code_10, full_name, phone, bank_account_name, birth_date, age_group, parent_name, jersey_number, checkin_pin, address, page_name, line_contact_id, blood_type, occupation, other_notes, mentor_id")
       .eq("id", activeId)
       .single(),
     sb.from("webauthn_credentials").select("id, device_name, created_at").eq("user_id", user!.id),
     sb.from("settings").select("value").eq("key", "age_groups").maybeSingle(),
     sb.from("profiles").select("id, full_name, nickname, age_group").eq("mentor_id", activeId),
+    sb.from("settings").select("value").eq("key", "allow_member_change_reg_code").maybeSingle(),
   ]);
+  const allowChangeRegCode = regCodeFlag?.value !== false && regCodeFlag?.value !== "false";
 
   const { data: mentor } = profile?.mentor_id
     ? await sb.from("profiles").select("full_name, nickname, age_group, phone").eq("id", profile.mentor_id).maybeSingle()
@@ -55,7 +57,7 @@ export default async function ProfilePage() {
         </div>
       )}
 
-      {profile && <ProfileForm profile={profile} ageGroups={ageGroups} />}
+      {profile && <ProfileForm profile={profile} ageGroups={ageGroups} allowChangeRegCode={allowChangeRegCode} />}
       <PasskeyManager credentials={creds ?? []} />
       <PushToggle />
 

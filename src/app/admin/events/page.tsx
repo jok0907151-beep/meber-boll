@@ -9,7 +9,7 @@ export default async function AdminEventsPage() {
   const [{ data: eventsRaw }, { data: ageRow }, { data: logsRaw }] = await Promise.all([
     sb
       .from("events")
-      .select("id, type, title, description, start_at, end_at, location, age_group, created_at, attendance(count)")
+      .select("id, type, title, description, start_at, end_at, location, age_group, created_at, billing_mode, member_fee, club_subsidy_per_person, club_budget_total, required_approvals, reg_open_at, reg_close_at, is_cancelled, sponsors, attendance(count)")
       .order("start_at", { ascending: false })
       .limit(150),
     sb.from("settings").select("value").eq("key", "age_groups").maybeSingle(),
@@ -27,7 +27,7 @@ export default async function AdminEventsPage() {
 
   const events: EventItem[] = (eventsRaw ?? []).map((ev) => ({
     id: ev.id,
-    type: ev.type === "match" ? "match" : "training",
+    type: ev.type === "match" || ev.type === "activity" ? ev.type : "training",
     title: ev.title,
     description: ev.description ?? null,
     start_at: ev.start_at,
@@ -35,6 +35,15 @@ export default async function AdminEventsPage() {
     location: ev.location,
     age_group: ev.age_group ?? null,
     created_at: ev.created_at ?? ev.start_at,
+    billing_mode: (ev.billing_mode as EventItem["billing_mode"]) ?? "daily_or_monthly",
+    member_fee: Number(ev.member_fee ?? 0),
+    club_subsidy_per_person: Number(ev.club_subsidy_per_person ?? 0),
+    club_budget_total: Number(ev.club_budget_total ?? 0),
+    required_approvals: Number(ev.required_approvals ?? 0),
+    reg_open_at: ev.reg_open_at ?? null,
+    reg_close_at: ev.reg_close_at ?? null,
+    is_cancelled: !!ev.is_cancelled,
+    sponsors: Array.isArray(ev.sponsors) ? (ev.sponsors as string[]) : [],
     attendanceCount: (ev.attendance as unknown as { count: number }[])?.[0]?.count ?? 0,
   }));
 

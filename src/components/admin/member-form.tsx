@@ -7,6 +7,8 @@ const POSITIONS = ["ผู้รักษาประตู", "กองหล�
 type MemberInitial = {
   id?: string;
   member_code?: string | null;
+  member_code_10?: string | null;
+  is_goalkeeper?: boolean;
   full_name?: string;
   nickname?: string | null;
   phone?: string | null;
@@ -188,6 +190,36 @@ export function MemberForm({
           <label className={label}>PIN เช็กชื่อแท็บเล็ตสนาม (4-6 หลัก)</label>
           <input name="checkinPin" defaultValue={initial?.checkin_pin ?? ""} maxLength={6} placeholder="เช่น 1234" className={input} />
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 rounded-xl bg-slate-50 p-3 sm:grid-cols-2">
+        <div>
+          <label className={label}>รหัสประจำตัวลงทะเบียน 10 หลัก (เปลี่ยนได้)</label>
+          <div className="flex gap-2">
+            <input
+              id="memberCode10Input"
+              name="memberCode10"
+              defaultValue={initial?.member_code_10 ?? ""}
+              maxLength={10}
+              placeholder="เช่น 6912345678 (กรอกในเครื่องแอดมินได้)"
+              className={input}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.getElementById("memberCode10Input") as HTMLInputElement | null;
+                if (el) el.value = String(Math.floor(1000000000 + Math.random() * 9000000000));
+              }}
+              className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-secondary hover:bg-slate-100"
+            >
+              สุ่ม 10 หลัก
+            </button>
+          </div>
+        </div>
+        <label className="flex items-center gap-2 self-end rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-primary-dark">
+          <input type="checkbox" name="isGoalkeeper" defaultChecked={initial?.is_goalkeeper ?? false} className="h-4 w-4 accent-primary" />
+          <span>ตำแหน่งผู้รักษาประตู (ประตูฟรีค่าเตะบอล)</span>
+        </label>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

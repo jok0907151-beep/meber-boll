@@ -10,6 +10,16 @@ export async function updateProfile(formData: FormData) {
   if (!user) redirect("/login");
 
   const activeId = await getActiveMemberId(user.id);
+  const { data: flag } = await sb.from("settings").select("value").eq("key", "allow_member_change_reg_code").maybeSingle();
+  const canEditCode = flag?.value !== false && flag?.value !== "false";
+
+  const codeUpdate = canEditCode
+    ? {
+        member_code_10: String(formData.get("memberCode10") || "").trim() || null,
+        checkin_pin: String(formData.get("checkinPin") || "").trim() || null,
+      }
+    : {};
+
   const { error } = await sb
     .from("profiles")
     .update({
@@ -20,7 +30,6 @@ export async function updateProfile(formData: FormData) {
       age_group: String(formData.get("ageGroup") || "").trim() || null,
       parent_name: String(formData.get("parentName") || "").trim() || null,
       jersey_number: String(formData.get("jerseyNumber") || "").trim() || null,
-      checkin_pin: String(formData.get("checkinPin") || "").trim() || null,
       address: String(formData.get("address") || "").trim() || null,
       page_name: String(formData.get("pageName") || "").trim() || null,
       line_contact_id: String(formData.get("lineContactId") || "").trim() || null,
@@ -28,6 +37,7 @@ export async function updateProfile(formData: FormData) {
       occupation: String(formData.get("occupation") || "").trim() || null,
       other_notes: String(formData.get("otherNotes") || "").trim() || null,
       updated_at: new Date().toISOString(),
+      ...codeUpdate,
     })
     .eq("id", activeId);
 
