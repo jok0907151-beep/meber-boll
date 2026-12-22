@@ -11,14 +11,14 @@ export default async function AdminEventsPage() {
       .from("events")
       .select("id, type, title, description, start_at, end_at, location, age_group, created_at, billing_mode, member_fee, club_subsidy_per_person, club_budget_total, required_approvals, reg_open_at, reg_close_at, is_cancelled, sponsors, attendance(count)")
       .order("start_at", { ascending: false })
-      .limit(150),
+      .limit(90),
     sb.from("settings").select("value").eq("key", "age_groups").maybeSingle(),
     sb
       .from("audit_logs")
       .select("id, action, entity_id, before, after, at, profiles:actor_id(full_name)")
       .eq("entity", "event")
       .order("at", { ascending: false })
-      .limit(40),
+      .limit(25),
   ]);
 
   const ageGroups: string[] = Array.isArray(ageRow?.value)

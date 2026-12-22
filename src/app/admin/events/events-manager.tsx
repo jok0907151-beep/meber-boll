@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, Edit3, ExternalLink, History, Plus, Ban, Trash2 } from "lucide-react";
-import { cancelEventFree, cloneEvent, createEvent, deleteEvent, updateEvent, type BillingMode } from "./actions";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Edit3, ExternalLink, History, LayoutGrid, MessageCircle, Plus, Ban, Receipt, Trash2, UserPlus } from "lucide-react";
+import { cancelEventFree, cloneEvent, createEvent, createInvoicesForEvent, deleteEvent, updateEvent, type BillingMode } from "./actions";
+import { MatrixCalendar } from "./matrix-calendar";
 
 export type EventItem = {
   id: number;
@@ -81,8 +82,9 @@ export function EventsManager({
   ageGroups: string[];
   todayKey: string;
 }) {
-  const [tab, setTab] = useState<"calendar" | "list" | "history">("calendar");
+  const [tab, setTab] = useState<"matrix" | "calendar" | "list" | "history">("matrix");
   const [monthOffset, setMonthOffset] = useState(0);
+  const [quickEv, setQuickEv] = useState<EventItem | null>(null);
 
   // Form states (pre-fillable via Clone or Clicking calendar date)
   const [mode, setMode] = useState<"single" | "daily">("single");
@@ -238,8 +240,90 @@ export function EventsManager({
     });
   }
 
+  const todayEvents = events.filter((e) => toBangkokDate(e.start_at) === todayKey && !e.is_cancelled);
+  const todayCount = todayEvents.reduce((s, e) => s + e.attendanceCount, 0);
+  const expectedTotal = events
+    .filter((e) => !e.is_cancelled && !e.title.startsWith("[ยกเลิกฟรี]"))
+    .reduce((s, e) => s + e.attendanceCount * (e.member_fee || 0), 0);
+
+  async function copyLineMessage(ev: EventItem) {
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://meber-boll.vercel.app";
+    const text = [
+      `⚽ ${ev.title}`,
+      `📅 ${new Date(ev.start_at).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" })}`,
+      `📍 ${ev.location}`,
+      ev.member_fee > 0 ? `💰 ค่าลงสนาม/กิจกรรม: ฿${ev.member_fee} (เหมาเดือน & ประตูฟรี)` : `💰 ฟรี (งบชมรม)`,
+      `ลงทะเบียน/เช็กชื่อได้ที่: ${origin}/member/activities`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg("คัดลอกข้อความแจ้งกิจกรรม/เก็บเงินสำหรับส่ง LINE แล้ว ✓");
+    } catch {
+      setErr("ไม่สามารถคัดลอกข้อความอัตโนมัติได้");
+    }
+  }
+
+  async function copySignupLink() {
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://meber-boll.vercel.app";
+    try {
+      await navigator.clipboard.writeText(`${origin}/login`);
+      setMsg("คัดลอกลิงก์เปิดรับสมัครสมาชิกแล้ว (/login) ส่งเข้ากลุ่ม LINE ได้เลย ✓");
+    } catch {
+      setErr("ไม่สามารถคัดลอกลิงก์อัตโนมัติได้");
+    }
+  }
+
+  function handleSelectEmptyCell(dateKey: string, rowKey: string) {
+    setDate(dateKey);
+    setEndDate(dateKey);
+    setMode("single");
+    if (rowKey === "match") applyPreset("tournament_20k");
+    else if (rowKey === "shirt_copay") applyPreset("shirt_copay");
+    else if (rowKey === "club_event") applyPreset("oct1_free");
+    else {
+      applyPreset("weekday5");
+      setMode("single");
+    }
+    setDate(dateKey);
+    setEndDate(dateKey);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setMsg(`เตรียมเปิดกิจกรรมวันที่ ${dateKey} แล้ว กดบันทึกด้านบนได้เลย`);
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Hotel-style Dark Top KPI Strip + Quick Actions */}
+      <section className="rounded-2xl bg-slate-900 p-4 text-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs text-slate-300">ชมรมฟุตบอลคลองเรียน เอฟซี · ศูนย์คุมตาราง & เก็บเงิน</p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className="text-2xl font-bold text-emerald-400">
+                ฿{expectedTotal.toLocaleString("th-TH")}
+              </span>
+              <span className="text-xs text-slate-300">
+                มาวันนี้ <strong className="text-white">{todayCount} คน</strong> · กิจกรรมเปิด <strong className="text-white">{events.filter((e) => !e.is_cancelled).length}</strong> · รอบวันนี้ <strong className="text-white">{todayEvents.length}</strong>
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/members/new"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-white hover:bg-emerald-600"
+            >
+              <UserPlus className="h-4 w-4" /> เปิดรับ/เพิ่มสมาชิกใหม่
+            </Link>
+            <button
+              type="button"
+              onClick={copySignupLink}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/20"
+            >
+              <Copy className="h-4 w-4" /> คัดลอกลิงก์สมัคร
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Detailed Event Creator */}
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -420,16 +504,29 @@ export function EventsManager({
 
       {/* View Switcher Tabs */}
       <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setTab("matrix")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "matrix" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
+          <LayoutGrid className="h-4 w-4" /> ตารางเมทริกซ์ (แบบโรงแรม)
+        </button>
         <button type="button" onClick={() => setTab("calendar")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "calendar" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
-          <CalendarDays className="h-4 w-4" /> ตารางปฏิทินรายเดือน
+          <CalendarDays className="h-4 w-4" /> ปฏิทินรายเดือน
         </button>
         <button type="button" onClick={() => setTab("list")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "list" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
-          <Edit3 className="h-4 w-4" /> ตารางจัดการ / แก้ไข / โคลน ({events.length})
+          <Edit3 className="h-4 w-4" /> รายการทั้งหมด ({events.length})
         </button>
         <button type="button" onClick={() => setTab("history")} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${tab === "history" ? "bg-slate-900 text-white" : "bg-white text-slate-700 shadow-sm"}`}>
-          <History className="h-4 w-4" /> ประวัติการแก้ไข-โคลน-ลบ ({logs.length})
+          <History className="h-4 w-4" /> ประวัติ ({logs.length})
         </button>
       </div>
+
+      {/* Tab 0: Hotel-Style Matrix Calendar */}
+      {tab === "matrix" && (
+        <MatrixCalendar
+          events={events}
+          todayKey={todayKey}
+          onSelectEmpty={handleSelectEmptyCell}
+          onSelectEvent={(ev) => setQuickEv(ev)}
+        />
+      )}
 
       {/* Tab 1: Monthly Calendar Table */}
       {tab === "calendar" && (
@@ -628,6 +725,89 @@ export function EventsManager({
             ))}
           </div>
         </section>
+      )}
+
+      {/* Quick Action Sheet Modal (when tapping a block in MatrixCalendar) */}
+      {quickEv && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onClick={() => setQuickEv(null)}>
+          <div className="w-full max-w-md space-y-4 rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">{quickEv.title}</h3>
+                <p className="text-xs text-muted">
+                  {new Date(quickEv.start_at).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" })}
+                  {" · "}📍 {quickEv.location} · เช็กชื่อ {quickEv.attendanceCount} คน
+                </p>
+              </div>
+              <button type="button" onClick={() => setQuickEv(null)} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold">ปิด</button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href={`/admin/events/${quickEv.id}`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-white"
+              >
+                <ExternalLink className="h-4 w-4" /> เช็กชื่อ / อนุมัติงบ
+              </Link>
+              <button
+                type="button"
+                onClick={() => { setEditing(quickEv); setQuickEv(null); }}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white"
+              >
+                <Edit3 className="h-4 w-4" /> แก้ไข / เปลี่ยนชื่อ
+              </button>
+              <button
+                type="button"
+                disabled={pending || quickEv.is_cancelled || quickEv.member_fee <= 0}
+                onClick={() => {
+                  const fd = new FormData();
+                  fd.set("eventId", String(quickEv.id));
+                  runAction(createInvoicesForEvent, fd, `ออกบิล PromptPay เรียกเก็บเงิน "${quickEv.title}" เรียบร้อย (ข้ามเหมาเดือน & ประตูฟรี)`, () => setQuickEv(null));
+                }}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-3 text-xs font-bold text-emerald-700 disabled:opacity-50"
+              >
+                <Receipt className="h-4 w-4" /> ออกบิลเก็บเงิน
+              </button>
+              <button
+                type="button"
+                onClick={() => copyLineMessage(quickEv)}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-3 text-xs font-bold text-blue-700"
+              >
+                <MessageCircle className="h-4 w-4" /> คัดลอกส่ง LINE
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCloning(quickEv); setQuickEv(null); }}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700"
+              >
+                <Copy className="h-4 w-4" /> โคลนไปวันอื่น
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fd = new FormData();
+                  fd.set("id", String(quickEv.id));
+                  runAction(cancelEventFree, fd, `ยกเลิกฟรี "${quickEv.title}" แล้ว`, () => setQuickEv(null));
+                }}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-3 text-xs font-bold text-amber-800"
+              >
+                <Ban className="h-4 w-4" /> ยกเลิกฟรี
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirm(`ยืนยันลบกิจกรรม "${quickEv.title}"?`)) return;
+                const fd = new FormData();
+                fd.set("id", String(quickEv.id));
+                runAction(deleteEvent, fd, `ลบ "${quickEv.title}" แล้ว`, () => setQuickEv(null));
+              }}
+              className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-red-50 text-xs font-bold text-danger"
+            >
+              <Trash2 className="h-4 w-4" /> ลบกิจกรรมนี้ถาวร
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Edit / Rename Modal */}

@@ -6,6 +6,7 @@ import {
   adminRegisterMemberToEvent,
   approveEventBudget,
   cancelEventFree,
+  createInvoicesForEvent,
   recordClubExpenseFromEvent,
 } from "../actions";
 
@@ -128,14 +129,24 @@ export default async function AdminEventDetailPage({
             </p>
           )}
         </div>
-        {!ev.is_cancelled && (
-          <form action={cancelEventFree}>
-            <input type="hidden" name="id" value={ev.id} />
-            <button className="rounded-xl bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100">
-              ยกเลิกฟรี (ฝนตก / คนไม่ครบ)
-            </button>
-          </form>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {!ev.is_cancelled && Number(ev.member_fee ?? 0) > 0 && (
+            <form action={createInvoicesForEvent}>
+              <input type="hidden" name="eventId" value={ev.id} />
+              <button className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark">
+                💰 ออกบิล PromptPay เรียกเก็บเงิน (ข้ามเหมา/ประตูฟรี)
+              </button>
+            </form>
+          )}
+          {!ev.is_cancelled && (
+            <form action={cancelEventFree}>
+              <input type="hidden" name="id" value={ev.id} />
+              <button className="rounded-xl bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100">
+                ยกเลิกฟรี (ฝนตก / คนไม่ครบ)
+              </button>
+            </form>
+          )}
+        </div>
       </div>
 
       {/* Summary KPI Cards */}

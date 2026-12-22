@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CalendarDays, QrCode, Tablet, UserPlus } from "lucide-react";
 import { createClient, getCachedProfile } from "@/lib/supabase/server";
 import { calculateMatchScore } from "@/lib/matching";
 import { recordCash } from "./actions";
@@ -57,7 +59,29 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">
-      <h1 className="mb-4 text-2xl font-bold">ตรวจสลิป & ภาพรวม</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">ตรวจสลิป & ภาพรวม</h1>
+      </div>
+
+      {/* Prominent Quick Action Bar */}
+      <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <Link href="/admin/events" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-slate-900 px-3 text-xs font-bold text-white shadow-sm hover:opacity-95">
+          <CalendarDays className="h-4 w-4 text-emerald-400" />
+          <span>เปิดกิจกรรม / ปฏิทิน</span>
+        </Link>
+        <Link href="/admin/members/new" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-xs font-bold text-white shadow-sm hover:bg-primary-dark">
+          <UserPlus className="h-4 w-4" />
+          <span>เปิดรับสมาชิกใหม่</span>
+        </Link>
+        <Link href="/coach/scan" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-secondary px-3 text-xs font-bold text-white shadow-sm hover:opacity-95">
+          <QrCode className="h-4 w-4" />
+          <span>สแกน QR เช็กชื่อ</span>
+        </Link>
+        <Link href="/kiosk" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-xs font-bold text-ink shadow-sm hover:bg-slate-50">
+          <Tablet className="h-4 w-4 text-primary" />
+          <span>เครื่องแอดมิน (Kiosk)</span>
+        </Link>
+      </div>
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {wallets?.map((w) => (
           <div key={w.id} className="rounded-2xl bg-white p-4 shadow-sm">

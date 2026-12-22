@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { generateUniqueAmount } from "@/lib/finance/unique-amount";
 
 export type BillingMode = "daily_or_monthly" | "free_club_budget" | "shirt_copay" | "club_tournament";
 
@@ -467,4 +468,82 @@ export async function adminRegisterMemberToEvent(formData: FormData) {
 
   revalidatePath(`/admin/events/${eventId}`);
   revalidatePath("/admin/events");
+}
+
+export async function createInvoicesForEvent(formData: FormData) {
+  const { user } = await requireRole(["owner", "finance", "coach"]);
+  const admin = createAdminClient();
+  const eventId = Number(formData.get("eventId"));
+  if (!eventId) throw new Error("ไม่พบรหัสกิจกรรม");
+
+  const [{ data: ev }, { data: attRows }, { data: rsvpRows }, { data: memberships }, { data: members }, { data: openInvs }] =
+    await Promise.all([
+      admin.from("events").select("id, title, billing_mode, member_fee, is_cancelled").eq("id", eventId).single(),
+      admin.from("attendance").select("member_id").eq("event_id", eventId),
+      admin.from("event_rsvps").select("member_id, status, payment_status, amount_due").eq("event_id", String(eventId)),
+      admin.from("memberships").select("member_id, end_date").eq("status", "active"),
+      admin.from("profiles").select("id, is_goalkeeper"),
+      admin.from("invoices").select("unique_amount, member_id, notes").in("status", ["unpaid", "overdue"]),
+    ]);
+
+  if (!ev) throw new Error("ไม่พบกิจกรรม");
+  if (ev.is_cancelled) throw new Error("กิจกรรมนี้ถูกยกเลิกฟรีแล้ว ไม่สามารถออกบิลได้");
+
+  const baseFee = Number(ev.member_fee ?? 0);
+  if (ev.billing_mode === "free_club_budget" || ev.billing_mode === "club_tournament" || baseFee <= 0) {
+    throw new Error("กิจกรรมนี้เป็นกิจกรรมฟรีหรือไม่มีค่าใช้จ่ายสมาชิก");
+  }
+
+  const now = new Date();
+  const monthlySet = new Set(
+    (memberships ?? []).filter((m) => m.end_date && new Date(m.end_date) >= now).map((m) => m.member_id)
+  );
+  const gkSet = new Set((members ?? []).filter((m) => m.is_goalkeeper).map((m) => m.id));
+  const usedAmounts = new Set((openInvs ?? []).map((i) => Number(i.unique_amount)));
+  const alreadyBilledSet = new Set(
+    (openInvs ?? [])
+      .filter((i) => String(i.notes || "").includes(`#EV${eventId}`))
+      .map((i) => i.member_id)
+  );
+
+  const participantIds = Array.from(
+    new Set([
+      ...(attRows ?? []).map((a) => a.member_id),
+      ...(rsvpRows ?? []).filter((r) => r.status === "accepted").map((r) => r.member_id),
+    ])
+  );
+
+  const dueDate = now.toISOString().slice(0, 10);
+  const toInsert: Record<string, unknown>[] = [];
+  for (const mid of participantIds) {
+    if (alreadyBilledSet.has(mid)) continue;
+    if (ev.billing_mode === "daily_or_monthly" && (monthlySet.has(mid) || gkSet.has(mid))) continue;
+    const uniqueAmount = generateUniqueAmount(baseFee, usedAmounts);
+    usedAmounts.add(uniqueAmount);
+    toInsert.push({
+      member_id: mid,
+      amount: baseFee,
+      unique_amount: uniqueAmount,
+      due_date: dueDate,
+      status: "unpaid",
+      notes: `ค่ากิจกรรม #EV${eventId}: ${ev.title}`,
+    });
+  }
+
+  if (toInsert.length > 0) {
+    const { error } = await admin.from("invoices").insert(toInsert);
+    if (error) throw new Error(error.message);
+    await admin.from("audit_logs").insert({
+      actor_id: user.id,
+      action: "event_create_invoices",
+      entity: "event",
+      entity_id: String(eventId),
+      after: { count: toInsert.length, amount: baseFee, title: ev.title },
+    });
+  }
+
+  revalidatePath(`/admin/events/${eventId}`);
+  revalidatePath("/admin/events");
+  revalidatePath("/admin/finance/invoices");
+  revalidatePath("/member");
 }
