@@ -36,7 +36,7 @@ function buildDescription(rawDesc: string, feeMode: string, gkFree: boolean, rul
 }
 
 export async function createEvent(formData: FormData) {
-  const { sb, user } = await requireRole(["owner", "coach"]);
+  const { sb, user } = await requireRole(["owner", "finance", "coach"]);
   const admin = createAdminClient();
   const title = String(formData.get("title") || "").trim();
   const rawType = String(formData.get("type") || "training");

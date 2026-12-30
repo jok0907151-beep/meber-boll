@@ -25,10 +25,13 @@ export default function AdminInventoryPage() {
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
 
   async function load() {
     const sb = createClient();
-    const { data } = await sb.from("club_inventory").select("*").order("updated_at", { ascending: false });
+    const { data, error } = await sb.from("club_inventory").select("*").order("updated_at", { ascending: false });
+    if (error) setErr(`ไม่สามารถโหลดคลังอุปกรณ์ได้ (${error.message}) — กรุณารันไฟล์ SQL 0018_production_ready_fix.sql ใน Supabase`);
+    else setErr("");
     setItems((data as InventoryItem[]) ?? []);
   }
 
@@ -40,11 +43,16 @@ export default function AdminInventoryPage() {
     setBusy(true);
     const sb = createClient();
     const { data: { user } } = await sb.auth.getUser();
-    const { data: inserted } = await sb
+    const { data: inserted, error } = await sb
       .from("club_inventory")
       .insert({ name: name.trim(), category, quantity, condition_status: "usable", notes: notes || null, updated_by: user?.id ?? null })
       .select("id")
       .single();
+    if (error) {
+      setErr(`บันทึกไม่สำเร็จ: ${error.message}`);
+      setBusy(false);
+      return;
+    }
     if (inserted) {
       await sb.from("inventory_logs").insert({ item_id: inserted.id, action: "add", qty_delta: quantity, reason: "เพิ่มรายการใหม่", actor_id: user?.id ?? null });
     }
@@ -70,6 +78,7 @@ export default function AdminInventoryPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4">
       <h1 className="text-xl font-bold">คลังอุปกรณ์ชมรม (Inventory)</h1>
+      {err && <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-bold text-danger">{err}</p>}
       <form onSubmit={addItem} className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-4">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่ออุปกรณ์ (เช่น ลูกบอล, เตาแก๊ส)" className="rounded-xl border border-slate-200 px-3 py-2 text-sm" required />
         <select value={category} onChange={(e) => setCategory(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">

@@ -5,7 +5,7 @@ import { EventsManager, type EventItem, type EventLogItem } from "./events-manag
 export const instant = false;
 
 export default async function AdminEventsPage() {
-  const { sb } = await requireRole(["owner", "coach"]);
+  const { sb } = await requireRole(["owner", "finance", "coach"]);
   const [{ data: eventsRaw }, { data: ageRow }, { data: logsRaw }] = await Promise.all([
     sb
       .from("events")

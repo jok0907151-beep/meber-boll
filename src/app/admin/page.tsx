@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, QrCode, Tablet, UserPlus } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, QrCode, Tablet, UserPlus } from "lucide-react";
 import { createClient, getCachedProfile } from "@/lib/supabase/server";
 import { calculateMatchScore } from "@/lib/matching";
 import { recordCash } from "./actions";
@@ -29,7 +29,15 @@ export default async function AdminPage() {
   }
   const sb = await createClient();
 
-  const [{ data: rows }, { data: wallets }] = await Promise.all([
+  const [
+    { data: rows },
+    { data: wallets },
+    { data: ppRow },
+    { count: activePkgCount },
+    { count: activeEventCount },
+    rsvpProbe,
+    invProbe,
+  ] = await Promise.all([
     sb
       .from("payments")
       .select(
@@ -38,7 +46,18 @@ export default async function AdminPage() {
       .eq("status", "pending")
       .order("created_at"),
     sb.from("wallets").select("id, name, balance").order("id"),
+    sb.from("settings").select("value").eq("key", "promptpay_id").maybeSingle(),
+    sb.from("packages").select("id", { count: "exact", head: true }).eq("active", true),
+    sb.from("events").select("id", { count: "exact", head: true }).eq("is_cancelled", false),
+    sb.from("event_rsvps").select("id", { count: "exact", head: true }),
+    sb.from("club_inventory").select("id", { count: "exact", head: true }),
   ]);
+
+  const promptpayVal = String(ppRow?.value ?? "0000000000").replace(/^"|"$/g, "");
+  const promptpayReady = promptpayVal.length >= 10 && !/^0+$/.test(promptpayVal);
+  const dbGrantsReady = !rsvpProbe.error && !invProbe.error;
+  const hasEvents = (activeEventCount ?? 0) > 0;
+  const allReady = promptpayReady && dbGrantsReady && hasEvents;
 
   const rawRows = (rows ?? []) as unknown as RawRow[];
   const slipPaths = rawRows.map((r) => r.slip_url).filter((p): p is string => !!p);
@@ -82,6 +101,44 @@ export default async function AdminPage() {
           <span>เครื่องแอดมิน (Kiosk)</span>
         </Link>
       </div>
+
+      {/* Live System Readiness Banner */}
+      {allReady ? (
+        <div className="mb-5 flex items-center justify-between rounded-2xl bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            ระบบพร้อมใช้งานจริงครบทุกส่วน (ฐานข้อมูล · PromptPay · แพ็กเกจ {activePkgCount ?? 0} แบบ · กิจกรรม {activeEventCount ?? 0} รอบ)
+          </span>
+        </div>
+      ) : (
+        <section className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <p className="mb-2.5 flex items-center gap-2 text-sm font-bold text-amber-950">
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            เช็กความพร้อมก่อนเปิดใช้งานจริง
+          </p>
+          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+            <div className={`flex items-center justify-between rounded-xl p-2.5 ${dbGrantsReady ? "bg-emerald-100/70 text-emerald-900" : "bg-red-100/80 text-red-900"}`}>
+              <span className="font-bold">
+                {dbGrantsReady ? "✓ ฐานข้อมูล 8 ตารางพร้อม" : "⚠ รอปลดล็อกสิทธิ์ SQL 0018"}
+              </span>
+            </div>
+            <Link
+              href="/admin/settings"
+              className={`flex items-center justify-between rounded-xl p-2.5 font-bold transition hover:opacity-90 ${promptpayReady ? "bg-emerald-100/70 text-emerald-900" : "bg-white text-amber-900 ring-1 ring-amber-300"}`}
+            >
+              <span>{promptpayReady ? "✓ PromptPay ชมรมพร้อม" : "⚠ ยังไม่ได้ใส่เลข PromptPay จริง"}</span>
+              {!promptpayReady && <span className="underline">ตั้งค่า →</span>}
+            </Link>
+            <Link
+              href="/admin/events"
+              className={`flex items-center justify-between rounded-xl p-2.5 font-bold transition hover:opacity-90 ${hasEvents ? "bg-emerald-100/70 text-emerald-900" : "bg-white text-amber-900 ring-1 ring-amber-300"}`}
+            >
+              <span>{hasEvents ? `✓ กิจกรรมเปิดอยู่ ${activeEventCount} รอบ` : "⚠ ยังไม่มีกิจกรรมในปฏิทิน"}</span>
+              {!hasEvents && <span className="underline">เปิดเลย →</span>}
+            </Link>
+          </div>
+        </section>
+      )}
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {wallets?.map((w) => (
           <div key={w.id} className="rounded-2xl bg-white p-4 shadow-sm">

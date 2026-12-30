@@ -34,8 +34,8 @@ export default async function AdminEventDetailPage({
   const [
     { data: ev },
     { data: attendanceRows },
-    { data: rsvpRows },
-    { data: approvalRows },
+    { data: rsvpRows, error: rsvpErr },
+    { data: approvalRows, error: approvalErr },
     { data: members },
     { data: memberships },
     { data: wallets },
@@ -150,6 +150,11 @@ export default async function AdminEventDetailPage({
       </div>
 
       {/* Summary KPI Cards */}
+      {(rsvpErr || approvalErr) && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-danger">
+          ⚠ ฐานข้อมูลตารางลงทะเบียน/อนุมัติยังไม่ปลดล็อกสิทธิ์ ({rsvpErr?.message || approvalErr?.message}) — กรุณารันไฟล์ SQL 0018_production_ready_fix.sql ใน Supabase SQL Editor
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="text-xs text-muted">ผู้ร่วมงาน / เช็กชื่อ</p>
